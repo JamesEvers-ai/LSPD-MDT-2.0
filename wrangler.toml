@@ -1,0 +1,7 @@
+name = "lspd-mdt"
+pages_build_output_dir = "public"
+compatibility_date = "2026-10-24"
+
+# Cloudflare Pages Workers AI binding (server-side). No API key required.
+[ai]
+binding = "AI"
