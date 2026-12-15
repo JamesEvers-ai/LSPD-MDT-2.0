@@ -1,22 +1,26 @@
 (() => {
  'use strict';
- const key='lspd.mdt.theme.v1';
- const root=document.documentElement;
- let current='light';
- try{if(localStorage.getItem(key)==='dark')current='dark';}catch{}
+ if(window.LSPDTheme)return;
+ const key='lspd.mdt.theme.v1',root=document.documentElement;
+ const media=typeof window.matchMedia==='function'?window.matchMedia('(prefers-color-scheme: dark)'):null;
+ const valid=v=>['light','dark','system'].includes(v)?v:'light';
+ let preference='light';try{preference=valid(localStorage.getItem(key));}catch{}
  function apply(value,persist=true){
-  current=value==='dark'?'dark':'light';root.dataset.lspdTheme=current;
-  if(persist)try{localStorage.setItem(key,current);}catch{}
-  document.querySelectorAll('[data-lspd-theme-toggle]').forEach(b=>{
-   b.setAttribute('aria-pressed',String(current==='dark'));
-   b.setAttribute('title',current==='dark'?'Zum Hellmodus wechseln':'Zum Dunkelmodus wechseln');
-   b.setAttribute('aria-label',current==='dark'?'Zum Hellmodus wechseln':'Zum Dunkelmodus wechseln');
-   const label=b.querySelector('[data-theme-label]');if(label)label.textContent=current==='dark'?'Hellmodus':'Dunkelmodus';
-   else b.textContent=current==='dark'?'Hellmodus':'Dunkelmodus';
-  });
+  preference=valid(value);
+  const current=preference==='system'?(media?.matches?'dark':'light'):preference;
+  root.setAttribute('data-lspd-theme',current);root.setAttribute('data-lspd-theme-preference',preference);
+  let saved=true;if(persist)try{localStorage.setItem(key,preference);}catch{saved=false;}
+  document.querySelectorAll('button[data-lspd-appearance]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.lspdAppearance===preference)));
+  const status=document.getElementById('lspdAppearanceStatus');if(status)status.textContent=(preference==='system'?'Systemdarstellung aktiv · ':'Aktive Darstellung: ')+(current==='dark'?'Dunkel':'Hell')+(saved?'':' · Konnte nicht dauerhaft gespeichert werden.');
  }
- apply(current,false);
- document.addEventListener('DOMContentLoaded',()=>apply(current,false),{once:true});
- document.addEventListener('click',e=>{if(e.target.closest?.('[data-lspd-theme-toggle]'))apply(current==='dark'?'light':'dark');});
- window.addEventListener('storage',e=>{if(e.key===key)apply(e.newValue,false);});
+ window.LSPDTheme=Object.freeze({setPreference:value=>apply(value),getPreference:()=>preference});
+ apply(preference,false);
+ function bindSettings(){
+  document.querySelectorAll('button[data-lspd-appearance]').forEach(b=>b.addEventListener('click',()=>apply(b.dataset.lspdAppearance)));
+  apply(preference,false);
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindSettings,{once:true});else bindSettings();
+ const systemChanged=()=>{if(preference==='system')apply(preference,false);};
+ if(media?.addEventListener)media.addEventListener('change',systemChanged);else media?.addListener?.(systemChanged);
+ window.addEventListener('storage',e=>{if(e.key===key||e.key===null)apply(e.key===null?'light':e.newValue,false);});
 })();

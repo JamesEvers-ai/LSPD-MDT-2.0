@@ -1674,7 +1674,7 @@
     </div>
 
 
-    <div class="perm65-catalog-tools"><label>Suche<input id="perm65-users-search" type="search" placeholder="Name, Benutzername oder Rang …"></label><label>Status<select id="perm65-users-status" data-fib-select-native-only><option value="">Alle</option><option value="pending">Ausstehend</option><option value="active">Aktiv</option><option value="inactive">Inaktiv</option></select></label><span id="perm65-users-count" role="status"></span><button type="button" class="system-button" id="perm65-users-reload">Aktualisieren</button></div>
+    <div class="perm65-catalog-tools"><label>Suche<input id="perm65-users-search" type="search" placeholder="Name, Benutzername oder Rang …"></label><label>Status<select id="perm65-users-status"><option value="">Alle</option><option value="pending">Ausstehend</option><option value="active">Aktiv</option><option value="inactive">Inaktiv</option></select></label><span id="perm65-users-count" role="status"></span><button type="button" class="system-button" id="perm65-users-reload">Aktualisieren</button></div>
     <div class="system-table-wrapper">
 
       <table class="system-table">
@@ -1767,7 +1767,7 @@
     </div>
 
 
-    <div class="perm65-catalog-tools"><label>Suche<input id="perm65-ranks-search" type="search" placeholder="Rang, Kürzel oder Level …"></label><label>Status<select id="perm65-ranks-status" data-fib-select-native-only><option value="">Alle</option><option value="active">Aktiv</option><option value="inactive">Inaktiv</option></select></label><span id="perm65-ranks-count" role="status"></span><button type="button" class="system-button" id="perm65-ranks-reload">Aktualisieren</button></div>
+    <div class="perm65-catalog-tools"><label>Suche<input id="perm65-ranks-search" type="search" placeholder="Rang, Kürzel oder Level …"></label><label>Status<select id="perm65-ranks-status"><option value="">Alle</option><option value="active">Aktiv</option><option value="inactive">Inaktiv</option></select></label><span id="perm65-ranks-count" role="status"></span><button type="button" class="system-button" id="perm65-ranks-reload">Aktualisieren</button></div>
     <div class="system-table-wrapper">
 
       <table class="system-table">
@@ -1856,7 +1856,7 @@
     </div>
 
 
-    <div class="perm65-catalog-tools"><label>Suche nach Name, Schlüssel oder Kategorie<input id="perm65CatalogSearch" type="search" placeholder="Berechtigung suchen …"></label><label>Code-Nutzung<select id="perm65CatalogUsage" data-fib-select-native-only><option value="">Alle</option><option value="used">Code-Referenz</option><option value="unknown">Kein statischer Treffer</option></select></label><span id="perm65CatalogCount" role="status"></span></div>
+    <div class="perm65-catalog-tools"><label>Suche nach Name, Schlüssel oder Kategorie<input id="perm65CatalogSearch" type="search" placeholder="Berechtigung suchen …"></label><label>Code-Nutzung<select id="perm65CatalogUsage"><option value="">Alle</option><option value="used">Code-Referenz</option><option value="unknown">Kein statischer Treffer</option></select></label><span id="perm65CatalogCount" role="status"></span></div>
     <div class="system-table-wrapper">
 
       <table class="system-table">
@@ -2687,7 +2687,7 @@
     if(editor.isConnected&&request===perm65.requests[kind]&&select.value===id)perm65Render(kind,id,draft);
   }catch(e){if(editor.isConnected&&request===perm65.requests[kind])editor.textContent=e.message||'Laden fehlgeschlagen.';}finally{if(editor.isConnected&&request===perm65.requests[kind])select.disabled=false;}}
   function perm65Render(kind,id,draft){const editor=perm65Editor(kind),select=perm65Select(kind),permissions=kind==='rank'?state.systemPermissions:(state.departmentPermissions?.permissions||[]),links=state.departmentPermissions?.links||[];const scope=new Map();for(const link of links){const k=String(link.permission_id);if(!scope.has(k))scope.set(k,new Set());scope.get(k).add(link.department);}
-    const title=select.selectedOptions[0]?.textContent||id;editor.innerHTML=`<div class="perm65-head"><div><div class="perm65-kicker">${kind==='rank'?'RANGBERECHTIGUNGEN':'ABTEILUNGSBERECHTIGUNGEN'}</div><h2>${escapeHtml(title)}</h2><p id="perm65Summary-${kind}" role="status"></p></div><button type="button" class="system-button primary" data-save65>Änderungen speichern</button></div><div class="perm65-tools"><label>Suche<input type="search" data-search65 placeholder="Name, Modul oder Schlüssel …" value="${escapeHtml(draft.search)}"></label><label>Anzeige<select data-filter65 data-fib-select-native-only><option value="all">Alle Berechtigungen</option><option value="on">Zugewiesen</option><option value="off">Nicht zugewiesen</option><option value="changed">Geändert</option></select></label><button type="button" class="system-button" data-reset65>Verwerfen</button></div><div class="perm65-note" data-note65></div><div class="perm65-groups" data-groups65></div><div class="perm65-bottom"><button type="button" class="system-button primary" data-save65>Änderungen speichern</button></div>`;
+    const title=select.selectedOptions[0]?.textContent||id;editor.innerHTML=`<div class="perm65-head"><div><div class="perm65-kicker">${kind==='rank'?'RANGBERECHTIGUNGEN':'ABTEILUNGSBERECHTIGUNGEN'}</div><h2>${escapeHtml(title)}</h2><p id="perm65Summary-${kind}" role="status"></p></div><button type="button" class="system-button primary" data-save65>Änderungen speichern</button></div><div class="perm65-tools"><label>Suche<input type="search" data-search65 placeholder="Name, Modul oder Schlüssel …" value="${escapeHtml(draft.search)}"></label><label>Anzeige<select data-filter65><option value="all">Alle Berechtigungen</option><option value="on">Zugewiesen</option><option value="off">Nicht zugewiesen</option><option value="changed">Geändert</option></select></label><button type="button" class="system-button" data-reset65>Verwerfen</button></div><div class="perm65-note" data-note65></div><div class="perm65-groups" data-groups65></div><div class="perm65-bottom"><button type="button" class="system-button primary" data-save65>Änderungen speichern</button></div>`;
     const $=q=>editor.querySelector(q),f=$('[data-filter65]');f.value=draft.filter;
     const difference=()=>permissions.filter(p=>draft.selected.has(perm65Pid(p))!==draft.original.has(perm65Pid(p)));
     function scopeChanges(){return difference().filter(p=>{const others=[...(scope.get(perm65Pid(p))||[])].filter(x=>x!==id);return kind==='department'&&!others.length;});}

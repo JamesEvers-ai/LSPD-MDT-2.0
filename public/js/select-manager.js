@@ -11,11 +11,13 @@
     label.textContent = select.selectedIndex < 0 ? select.dataset.placeholder || 'Auswählen' : labelFor(select.options[select.selectedIndex]);
     trigger.title = label.textContent;
     trigger.disabled = disabled(s);
+    if(select.style.width) s.wrapper.style.width=select.style.width;
+    if(select.style.maxWidth) s.wrapper.style.maxWidth=select.style.maxWidth;
     const hidden = select.hidden || getComputedStyle(select).display === 'none';
     if (s.wrapper.hidden !== hidden) s.wrapper.hidden = hidden;
     trigger.setAttribute('aria-required', String(select.required));
     if (current === s) {
-      if (disabled(s)) close();
+      if (disabled(s)||hidden) close();
       else { const scroll = s.menu.scrollTop; build(s); position(); if (current === s) s.menu.scrollTop = scroll; }
     }
   }
@@ -30,7 +32,7 @@
     const node = s.items.get(index);
     if (node) {
       s.trigger.setAttribute('aria-activedescendant', node.id);
-      if (scroll) node.scrollIntoView({block:'nearest',inline:'nearest'});
+      if (scroll) {const r=node.getBoundingClientRect(),m=s.menu.getBoundingClientRect();if(r.top<m.top)s.menu.scrollTop+=r.top-m.top;else if(r.bottom>m.bottom)s.menu.scrollTop+=r.bottom-m.bottom;}
     } else s.trigger.removeAttribute('aria-activedescendant');
   }
   function build(s) {
@@ -112,7 +114,8 @@
     build(s);document.body.append(s.menu);position();if(current===s)active(s,s.active);
   }
   function choose(s,index) {
-    if(current!==s||disabled(s)||!s.enabled.includes(index))return;
+    const option=s.select.options[index],group=option?.parentElement;
+    if(current!==s||disabled(s)||!s.enabled.includes(index)||!option||option.disabled||option.hidden||group?.matches('optgroup:disabled, optgroup[hidden]'))return;
     const changed=s.select.selectedIndex!==index;
     s.select.selectedIndex=index;close(true);sync(s);
     if(changed){s.select.dispatchEvent(new Event('input',{bubbles:true}));s.select.dispatchEvent(new Event('change',{bubbles:true}));}
@@ -138,7 +141,7 @@
     if(states.has(select)){queueSync(states.get(select));return;}
     if(select.multiple||select.size>1||select.matches('[data-fib-select-native-only], [aria-hidden="true"]')||!select.parentElement)return;
     const wrapper=document.createElement('div');wrapper.className='fib-ui-select';
-    const style=getComputedStyle(select);if(style.flexGrow!=='0'||style.flexShrink!=='1'||style.flexBasis!=='auto')wrapper.style.flex=style.flex;
+    const style=getComputedStyle(select);if(select.style.width)wrapper.style.width=select.style.width;if(select.style.maxWidth)wrapper.style.maxWidth=select.style.maxWidth;if(style.flexGrow!=='0'||style.flexShrink!=='1'||style.flexBasis!=='auto')wrapper.style.flex=style.flex;
     select.before(wrapper);wrapper.append(select);select.classList.add('fib-ui-native-select');select.dataset.fibUiEnhanced='true';
     const trigger=document.createElement('button');trigger.type='button';trigger.className='fib-ui-select-trigger';trigger.setAttribute('role','combobox');trigger.setAttribute('aria-haspopup','listbox');trigger.setAttribute('aria-expanded','false');
     const menu=document.createElement('div');menu.className='fib-ui-select-menu is-portal';menu.id='fib-select-list-'+(++serial);menu.setAttribute('role','listbox');trigger.setAttribute('aria-controls',menu.id);
@@ -156,9 +159,9 @@
       const d=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,prop);
       if(d?.get&&d?.set&&!Object.hasOwn(select,prop))Object.defineProperty(select,prop,{configurable:true,get(){return d.get.call(this);},set(value){d.set.call(this,value);queueSync(s);}});
     }
-    trigger.addEventListener('click',()=>current===s?close():open(s));trigger.addEventListener('keydown',e=>key(s,e));
+    trigger.addEventListener('click',e=>{e.stopPropagation();current===s?close():open(s);});trigger.addEventListener('keydown',e=>key(s,e));
     menu.addEventListener('pointerdown',e=>{if(e.target.closest('[data-index]'))e.preventDefault();});
-    menu.addEventListener('click',e=>{const node=e.target.closest('[data-index]');if(node)choose(s,Number(node.dataset.index));});
+    menu.addEventListener('click',e=>{e.stopPropagation();const node=e.target.closest('[data-index]');if(node)choose(s,Number(node.dataset.index));});
     menu.addEventListener('wheel',e=>e.stopPropagation(),{passive:true});
     select.addEventListener('change',()=>queueSync(s));select.addEventListener('input',()=>queueSync(s));
     select.addEventListener('focus',()=>trigger.focus({preventScroll:true}));
@@ -173,7 +176,18 @@
   document.addEventListener('reset',e=>queueMicrotask(()=>scan(e.target)),true);
   window.addEventListener('resize',schedulePosition,{passive:true});window.addEventListener('scroll',e=>{if(e.target!==current?.menu)schedulePosition();},{capture:true,passive:true});
   ['fib-mdt:navigated','fib-mdt:session-invalid','fib-mdt:session-cleared','pagehide','blur'].forEach(event=>window.addEventListener(event,()=>close()));
-  function init(){scan(document);new MutationObserver(records=>{if(current&&!visible(current))close();for(const r of records){if(r.type==='attributes'){if(r.target instanceof HTMLFieldSetElement)scan(r.target);continue;}for(const node of r.addedNodes)if(node.nodeType===1&&!node.closest('.fib-ui-select-menu'))scan(node);}}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['disabled','hidden','aria-hidden']});}
+  function init(){scan(document);new MutationObserver(records=>{
+    for(const r of records){
+      if(r.type==='attributes'){
+        if(r.target instanceof HTMLFieldSetElement&&r.attributeName==='disabled')scan(r.target);
+        if(current&&r.target.contains(current.wrapper)&&!r.target.closest('.fib-ui-select-menu'))schedulePosition();
+        continue;
+      }
+      for(const node of r.addedNodes)if(node.nodeType===1&&!node.closest('.fib-ui-select-menu'))scan(node);
+    }
+    if(current&&!current.wrapper.isConnected)close();
+    else if(current&&records.some(r=>r.type==='childList'&&!r.target.closest?.('.fib-ui-select-menu')))schedulePosition();
+  }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['disabled','hidden','aria-hidden','class','style']});}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
   window.FIB_MDT_SELECTS=Object.freeze({refresh:(root=document)=>scan(root),close:()=>close(),reposition:schedulePosition,isOpen:()=>!!current});
 })();

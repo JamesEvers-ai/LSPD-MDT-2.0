@@ -14,7 +14,7 @@
   function close(){editing=null;editor.hidden=true;editor.replaceChildren();}
   function render(){
    if(!alive||!model)return;
-   meta.textContent=model.master?'Masterzugriff':model.ownDispatch?'Du bist im Dispatch':model.canClaim?'Dispatch frei':'Nur Lesezugriff';
+   meta.textContent=model.master?'Masterzugriff':model.ownDispatch?'Du bist im Dispatch':model.canClaim?'Dispatch frei':model.ownRole?'Bereits eingetragen · '+roles.find(r=>r[0]===model.ownRole)?.[1]:'Nur Lesezugriff';
    grid.replaceChildren();
    for(const [role,label] of roles){const slot=model.slots[role];const b=button('',()=>open(role,label),'dispatch-staffing-slot');b.dataset.role=role;b.classList.toggle('is-dispatch',role==='dispatch');b.classList.toggle('is-assigned',!!slot);b.disabled=saving||!canEdit(role);b.setAttribute('aria-label',`${label}: ${slot?.name||'Nicht besetzt'}`);b.setAttribute('aria-expanded',String(editing?.role===role));b.append(el('span','dispatch-staffing-label',label),el('span','dispatch-staffing-name',slot?slot.name+(slot.available?'':' · inaktiv'):'Nicht besetzt'));if(slot?.callSign)b.append(el('small','dispatch-staffing-callsign',slot.callSign));grid.append(b);}
   }
@@ -41,10 +41,10 @@
    }
    const status=el('small','','Mitarbeiter werden geladen …');editor.append(status,cancel);
    try{const options=await window.runServer('getDispatchStaffingOptions',getToken());if(!alive||editing!==context)return;
-    const select=el('select','dispatch-staffing-select');select.setAttribute('data-fib-select-native-only','');select.setAttribute('aria-label',`${label} – Mitarbeiter`);const free=el('option','','Nicht besetzt');free.value='';select.append(free);
-    for(const user of options){const option=el('option','',user.name);option.value=user.id;select.append(option);}
+    const select=el('select','dispatch-staffing-select fib-modal-select');select.setAttribute('aria-label',`${label} – Mitarbeiter`);const free=el('option','','Nicht besetzt');free.value='';select.append(free);
+    for(const user of options){const occupied=roles.find(([key])=>key!==role&&model.slots[key]?.id===user.id);const option=el('option','',user.name+(occupied?' · bereits '+occupied[1]:''));option.value=user.id;option.disabled=!!occupied;select.append(option);}
     const assigned=model.slots[role];if(assigned&&!options.some(u=>u.id===assigned.id)){const opt=el('option','',assigned.name+' · nicht verfügbar');opt.value=assigned.id;opt.disabled=true;select.append(opt);}
-    select.value=assigned?.id||'';status.remove();editor.insertBefore(select,cancel);editor.insertBefore(button('Speichern',()=>save(role,select.value||null,context.version),'dispatch-staffing-action primary'),cancel);select.focus();
+    select.value=assigned?.id||'';status.remove();editor.insertBefore(select,cancel);editor.insertBefore(button('Speichern',()=>save(role,select.value||null,context.version),'dispatch-staffing-action primary'),cancel);window.FIB_MDT_SELECTS?.refresh(editor);select.focus();
    }catch(e){if(alive&&editing===context){status.textContent=e.message||'Mitarbeiter konnten nicht geladen werden.';notify('error',status.textContent);}}
   }
   // Server explicitly provides the authenticated account ID, never inferred from names.
