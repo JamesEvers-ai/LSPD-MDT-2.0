@@ -31,3 +31,9 @@ html body #fibDutyPicker .fib-duty-option{position:relative;min-height:38px!impo
 html body #fibDutyPicker .fib-duty-option:hover,html body #fibDutyPicker .fib-duty-option:focus-visible{background:var(--l89-bg-141e27,#edf4fa)!important;border-color:var(--l89-line-44586b,#a4bed6)!important;border-left-color:var(--duty-option-color,#a4bed6)!important;}
 html body #fibDutyPicker .fib-duty-option[aria-pressed=true]{background:var(--l89-bg-141f2a,#e5eff9)!important;color:var(--l89-fg-d3e4f3,#164b78)!important;border-color:var(--l89-line-42596f,#9bbbd8)!important;border-left-color:var(--duty-option-color,#3276b0)!important;font-weight:650!important;padding-right:25px!important;}
 html body #fibDutyPicker .fib-duty-option[aria-pressed=true]::after{content:"";position:absolute;right:10px;top:50%;width:5px;height:10px;border:solid #245c8d;border-width:0 2px 2px 0;transform:translateY(-65%) rotate(45deg);}
+
+/* Native opt-outs retain platform semantics; ensure legibility in both themes. */
+html[data-lspd-theme="dark"] body select:not(.fib-ui-native-select){color:var(--lspd-text);background-color:var(--lspd-surface);border-color:var(--lspd-line-strong);color-scheme:dark;}
+html[data-lspd-theme="dark"] body select:not(.fib-ui-native-select) option,html[data-lspd-theme="dark"] body select:not(.fib-ui-native-select) optgroup{background:var(--lspd-surface);color:var(--lspd-text);}
+html[data-lspd-theme="dark"] body>.fib-ui-select-menu.is-portal{scrollbar-color:#526b86 #192433;box-shadow:0 12px 30px #0006;}
+html[data-lspd-theme="dark"] body>.fib-ui-select-menu .fib-ui-select-option.selected::after{border-color:#8ec5ee;}

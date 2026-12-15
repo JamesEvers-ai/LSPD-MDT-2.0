@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<script src="/js/desktop-access.js?v=89"></script>
+<script src="/js/desktop-access.js?v=89.1"></script>
 <style>
 
 /* =========================================================
@@ -806,8 +806,8 @@
     content="width=device-width, initial-scale=1.0"
   >
 
-  <title>LSPD MDT · v89</title>
-  <script src="/js/theme-v89.js?v=89"></script>
+  <title>LSPD MDT · v89.1</title>
+  <script src="/js/theme-v89.js?v=89.1"></script>
 
   <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=370">
   <link rel="shortcut icon" href="/favicon.ico?v=370">
@@ -2723,22 +2723,22 @@
     @media(max-width:650px) { .fib-duty-picker { right:8px; width:calc(100vw - 16px); max-height:68vh; } .fib-duty-options { grid-template-columns:repeat(2,minmax(0,1fr)); } }
   </style>
 
-  <script src="/js/cloud-api.js?v=89" defer></script>
-  <script src="/js/notifications.js?v=89" defer></script>
-<script src="/js/assistant-chat-v83.js?v=89" defer></script>
-<script src="/js/document-policy-v85.js?v=89" defer></script>
-<link rel="stylesheet" href="/document-policy-v85.css?v=89">
-<link rel="stylesheet" href="/lspd-v83.css?v=89">
-<link rel="stylesheet" href="/rank-passports-v87.css?v=89">
-<script src="/js/rank-passport-cards-v87.js?v=89" defer></script>
-<script src="/js/personnel-assistant-v81.js?v=89" defer></script>
-<link rel="stylesheet" href="/lspd-personnel-assistant.css?v=89">
-<script src="/js/mdt-rich-text.js?v=89" defer></script>
-<link rel="stylesheet" href="/lspd-design.css?v=89">
-<link rel="stylesheet" href="/lspd-selects.css?v=89">
-<link rel="stylesheet" href="/lspd-page-guide.css?v=89">
-<link rel="stylesheet" href="/lspd-catalogs-v51.css?v=89">
-  <link rel="stylesheet" href="/lspd-workspace.css?v=89">
+  <script src="/js/cloud-api.js?v=89.1" defer></script>
+  <script src="/js/notifications.js?v=89.1" defer></script>
+<script src="/js/assistant-chat-v83.js?v=89.1" defer></script>
+<script src="/js/document-policy-v85.js?v=89.1" defer></script>
+<link rel="stylesheet" href="/document-policy-v85.css?v=89.1">
+<link rel="stylesheet" href="/lspd-v83.css?v=89.1">
+<link rel="stylesheet" href="/rank-passports-v87.css?v=89.1">
+<script src="/js/rank-passport-cards-v87.js?v=89.1" defer></script>
+<script src="/js/personnel-assistant-v81.js?v=89.1" defer></script>
+<link rel="stylesheet" href="/lspd-personnel-assistant.css?v=89.1">
+<script src="/js/mdt-rich-text.js?v=89.1" defer></script>
+<link rel="stylesheet" href="/lspd-design.css?v=89.1">
+<link rel="stylesheet" href="/lspd-selects.css?v=89.1">
+<link rel="stylesheet" href="/lspd-page-guide.css?v=89.1">
+<link rel="stylesheet" href="/lspd-catalogs-v51.css?v=89.1">
+  <link rel="stylesheet" href="/lspd-workspace.css?v=89.1">
 
 
 <style id="lspd-duty-light-overrides">
@@ -2874,10 +2874,10 @@
 .fib-status-chip[data-db-color]{border-color:var(--fib-db-color)!important;}
 .fib-status-chip[data-db-color] strong{color:var(--fib-db-color)!important;}
 </style>
-<link rel="stylesheet" href="/lspd-personnel-v88.css?v=89">
-<link rel="stylesheet" href="/lspd-theme-v89.css?v=89">
-<link rel="stylesheet" href="/dispatch-staffing-v89.css?v=89">
-<script src="/js/dispatch-staffing-v89.js?v=89" defer></script>
+<link rel="stylesheet" href="/lspd-personnel-v88.css?v=89.1">
+<link rel="stylesheet" href="/lspd-theme-v89.css?v=89.1">
+<link rel="stylesheet" href="/dispatch-staffing-v89.css?v=89.1">
+<script src="/js/dispatch-staffing-v89.js?v=89.1" defer></script>
 </head>
 
 
@@ -3173,7 +3173,7 @@
 
 
       <div class="sidebar-user">
-        <div class="lspd-build-version" title="Installierte MDT-Version">MDT v89</div>
+        <div class="lspd-build-version" title="Installierte MDT-Version">MDT v89.1</div>
 
         <div
           class="user-card"
@@ -3207,9 +3207,7 @@
           </div>
 
         </div>
-
-
-        <button class="logout-button lspd-theme-toggle" type="button" data-lspd-theme-toggle aria-pressed="false">Dunkelmodus</button>
+        <button class="logout-button" type="button" onclick="openProfileModal();document.getElementById('lspdAppearanceSettings').scrollIntoView({block:'nearest'});">⚙ &nbsp; Einstellungen</button>
         <button
           class="logout-button"
           type="button"
@@ -3233,7 +3231,6 @@
 
         <div class="lspd-page-heading">
           <div id="pageTitle" class="page-title">Dashboard</div>
-          <button type="button" class="lspd-theme-quick" data-lspd-theme-toggle aria-label="Zum Dunkelmodus wechseln" aria-pressed="false"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="theme-moon" d="M20.9 13.35A9 9 0 0 1 10.65 3.1a9 9 0 1 0 10.25 10.25Z"/><g class="theme-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42m-11.3 11.3-1.42 1.42"/></g></svg><span data-theme-label class="theme-sr-only">Dunkelmodus</span></button>
           <button type="button" id="lspdPageHelp" hidden title="Kurzanleitung" aria-label="Kurzanleitung öffnen"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 1 1 4.9 2.3c-1.6 1-2 1.6-2 3M12 17.5h.01"/></svg></button>
         </div>
 
@@ -3322,7 +3319,7 @@
         <div>
 
           <div class="profile-modal-title">
-            Mein Profil
+            Einstellungen
           </div>
 
           <div class="profile-modal-subtitle">
@@ -3383,6 +3380,17 @@
 
         </div>
 
+
+        <section class="profile-section lspd-appearance" id="lspdAppearanceSettings" aria-labelledby="lspdAppearanceTitle">
+          <div class="profile-section-title" id="lspdAppearanceTitle">Anzeige &amp; Erscheinungsbild</div>
+          <p>Wähle die Darstellung des MDT. Die Einstellung gilt für diesen Browser.</p>
+          <fieldset class="lspd-appearance-options"><legend class="theme-sr-only">Darstellung</legend>
+            <label><input type="radio" name="lspdAppearance" value="light"><span class="lspd-appearance-preview light" aria-hidden="true"><i></i><b></b><em></em></span><strong>Hell</strong></label>
+            <label><input type="radio" name="lspdAppearance" value="dark"><span class="lspd-appearance-preview dark" aria-hidden="true"><i></i><b></b><em></em></span><strong>Dunkel</strong></label>
+            <label><input type="radio" name="lspdAppearance" value="system"><span class="lspd-appearance-preview system" aria-hidden="true"><i></i><b></b><em></em></span><strong>System</strong></label>
+          </fieldset>
+          <small id="lspdAppearanceStatus" aria-live="polite"></small>
+        </section>
 
         <div class="profile-section">
 
@@ -8145,7 +8153,7 @@ const NAVIGATION = [
 })();
 </script>
 
-<script src="/js/select-manager.js?v=89"></script>
+<script src="/js/select-manager.js?v=89.1"></script>
 
   <!-- =====================================================
        TEMPORÄRE EXTERNE AKTENANSICHT
@@ -8164,13 +8172,13 @@ const NAVIGATION = [
     </div>
   </div>
 
-  <script src="/js/autofill-guard.js?v=89" defer></script>
+  <script src="/js/autofill-guard.js?v=89.1" defer></script>
 
 
 
 
 
-<script src="/js/duty-controller.js?v=89" defer></script>
+<script src="/js/duty-controller.js?v=89.1" defer></script>
 
 
 <script>
@@ -8193,15 +8201,15 @@ const NAVIGATION = [
 })();</script>
 
 <aside id="fibNotificationPanel" hidden aria-label="Benachrichtigungen"><header><strong>Benachrichtigungen</strong><button type="button" id="fibNotificationClose" aria-label="Schließen">×</button></header><div class="fib-notice-tools"><span id="fibNotificationSummary">Wird geladen …</span><button type="button" id="fibNotificationReadAll">Alle als gelesen</button></div><div id="fibNotificationList" aria-live="polite"></div></aside>
-<script src="/js/notification-center.js?v=89" defer></script>
+<script src="/js/notification-center.js?v=89.1" defer></script>
 <dialog id="lspdPageGuide" aria-labelledby="lspdGuideTitle" aria-describedby="lspdGuideIntro">
   <div class="guide-head"><div><span class="guide-kicker">LSPD MDT · Kurzanleitung</span><h2 id="lspdGuideTitle"></h2></div><button type="button" class="guide-close" id="lspdGuideClose" aria-label="Kurzanleitung schließen">×</button></div>
   <div class="guide-content"><p id="lspdGuideIntro"></p><ol id="lspdGuideSteps"></ol><section id="lspdGuideAdmin" hidden><h3>Zusätzliche Verwaltungsfunktionen</h3><ul id="lspdGuideOptional"></ul></section></div>
   <div class="guide-footer"><p>Du kannst die Anleitung jederzeit über das Fragezeichen neben dem Seitentitel erneut öffnen.</p><button type="button" id="lspdGuideDone">Verstanden</button></div>
 </dialog>
-<script src="/js/page-guide.js?v=89" defer></script>
-<link rel="stylesheet" href="/lspd-quick-access.css?v=89">
-<script src="/js/quick-access-v86.js?v=89" defer></script>
+<script src="/js/page-guide.js?v=89.1" defer></script>
+<link rel="stylesheet" href="/lspd-quick-access.css?v=89.1">
+<script src="/js/quick-access-v86.js?v=89.1" defer></script>
 </body>
 
 </html>
