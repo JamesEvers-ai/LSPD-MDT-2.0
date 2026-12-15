@@ -9,6 +9,8 @@ async function roster(env){
  if(!row)throw recordError('Leitstellenbesetzung fehlt. Bitte Migration v89 prüfen.',503);
  return row;
 }
+const roleLabel={dispatch:'Dispatch',negotiation_1:'Verhandlung 1',negotiation_2:'Verhandlung 2',tactical_lead:'EL Taktik',pursuit_lead:'EL Verfolgung',incident_lead:'Gesamt-EL'};
+function assignedElsewhere(row,id,role){return STAFFING_ROLES.find(k=>k!==role&&row[k]!==null&&String(row[k])===String(id));}
 function permitted(au,row){return au.master===true||String(row.dispatch||'')===String(au.user.id);}
 // Names are resolved from accounts, never accepted from the client. A disabled/deleted
 // assignee remains identifiable as unavailable until a Master or Dispatch replaces it.
@@ -22,7 +24,7 @@ async function snapshot(env,au,row){
   const uid=row[k];if(!uid)return [k,null];const u=byId.get(String(uid));
   return [k,{id:String(uid),name:u?.name||'Nicht verfügbares Konto',callSign:calls.get(String(uid))||'',available:u?.active===true&&u?.approved===true}];
  }));
- return {viewerId:String(au.user.id),version:row.version,slots,updatedAt:row.updated_at,master:au.master===true,canManage:permitted(au,row),canClaim:!row.dispatch,ownDispatch:String(row.dispatch||'')===String(au.user.id)};
+ return {viewerId:String(au.user.id),version:row.version,slots,updatedAt:row.updated_at,master:au.master===true,canManage:permitted(au,row),canClaim:!row.dispatch&&!assignedElsewhere(row,au.user.id,'dispatch'),ownRole:STAFFING_ROLES.find(k=>String(row[k]||'')===String(au.user.id))||null,ownDispatch:String(row.dispatch||'')===String(au.user.id)};
 }
 async function freshActor(env,token){
  const a=await requireSession(env,token,{fresh:true});
@@ -52,6 +54,8 @@ export async function dispatchStaffing(method,args,env,token){
  }
  if(!Number.isSafeInteger(d.version)||d.version!==row.version)throw recordError('Die Besetzung wurde zwischenzeitlich geändert. Bitte erneut auswählen.',409);
  if(target!==null){
+  const existing=assignedElsewhere(row,target,role);
+  if(existing)throw recordError(`Diese Person ist bereits als ${roleLabel[existing]} eingetragen. Bitte zuerst die bisherige Position freigeben.`,409);
   const user=(await db(env,'users',{query:{select:'id,rank,active,approved,master',id:`eq.${target}`,limit:'1'}}))?.[0];
   if(!user||String(user.id)!==target||user.active!==true||user.approved!==true)throw recordError('Diese Person ist nicht aktiv oder nicht freigegeben.',400);
   if(role==='dispatch'&&target!==own){const p=await getPermissions(env,user,{fresh:true});if(!effectivePermission({...p,master:user.master===true},'patrols.view'))throw recordError('Diese Person hat keinen Zugriff auf die Leitstelle.',400);}
