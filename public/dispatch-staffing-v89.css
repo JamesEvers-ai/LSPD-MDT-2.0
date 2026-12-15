@@ -17,7 +17,7 @@
 #pageContainer .dispatch-staffing-editor[hidden]{display:none}
 #pageContainer .dispatch-staffing-editor :is(strong,p,small,select){width:100%;margin:0}
 #pageContainer .dispatch-staffing-editor p{font-size:12px;color:var(--lspd-muted)}
-#pageContainer .dispatch-staffing-select{min-width:0;padding:8px;color:var(--lspd-text);background:var(--lspd-surface);border:1px solid var(--lspd-line-strong);border-radius:6px}
+#pageContainer .dispatch-staffing-editor .fib-ui-select{flex:0 0 100%;min-width:0;}
 #pageContainer .dispatch-staffing-action{flex:1;padding:8px 10px;font-size:12px;font-weight:650;color:var(--lspd-text);background:var(--lspd-surface);border:1px solid var(--lspd-line-strong);border-radius:6px}
 #pageContainer .dispatch-staffing-action.primary{background:var(--lspd-navy-800);border-color:var(--lspd-gold);color:white}
 
