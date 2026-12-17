@@ -1,6 +1,8 @@
 import {db} from "./supabase.js";
-export async function schemaDiagnostics(env){
-  const specs=[
+// Each diagnostic request has its own Worker subrequest budget. Do not let
+// callers override the batch size (including deep health requests).
+export const DIAGNOSTIC_BATCH_SIZE = 20;
+const specs=[
    ["users","id,username,name,rank,active,approved,master,profile_image,player_id"],
    ["lspd_badge_issues","id,user_id,player_id,rank_name,old_number,old_issued_on,new_number,issued_at,actor_id,discord_text"],
    ["ranks","id,name,short_name,level,active"],["permissions","id,key,name,label,description,category"],
@@ -21,8 +23,8 @@ export async function schemaDiagnostics(env){
    ["lspd_document_acknowledgements","document_type,document_id,revision,user_id,user_name,acknowledged_at"],
    ["fib_notification_reads","user_id,notification_id,read_at"],
    ["lspd_service_regulation_versions","regulation_id,version,title,category,content,status,updated_at,updated_by,updated_by_name"],
-   ["fib_records","id,case_number,type,title,subject,status,classification,summary,content,created_at"],
-   ["fib_wanted","id,status"],
+   ["fib_records","id,case_number,type,title,subject,status,classification,summary,content,created_at,created_by,created_by_name,updated_at,updated_by,updated_by_name,archived_at,archived_by,archived_by_name"],
+   ["fib_wanted","id,type,name,reason,status,created_at,updated_at"],
    ["fib_record_shares","id,record_id,token_hash,expires_at,revoked_at"],
    ["fib_announcements","id,title,description,status,event_date,metadata,created_at,distribution,document_revision"],
    ["fib_vacations","id,title,description,status,event_date,metadata,created_at"],
@@ -51,6 +53,30 @@ export async function schemaDiagnostics(env){
    ["fib_dispatch_briefings","id,title,description,status,metadata,created_by_name,updated_at"],
    ["lspd_dispatch_staffing","id,version,dispatch,negotiation_1,negotiation_2,tactical_lead,pursuit_lead,incident_lead,updated_at,updated_by"]
   ];
-  const checks=[];for(let i=0;i<specs.length;i+=3)checks.push(...await Promise.all(specs.slice(i,i+3).map(async([table,columns])=>{const started=Date.now();try{await db(env,table,{query:{select:columns,limit:"0"}});return {table,ok:true,ms:Date.now()-started};}catch(e){return {table,ok:false,ms:Date.now()-started,code:e?.code||null,error:String(e?.message||e).slice(0,240)};}})));
-  return {success:true,version:"89",checkedAt:new Date().toISOString(),checks,failed:checks.filter(x=>!x.ok),googleSheets:{configured:Boolean(String(env.GOOGLE_SHEETS_API_URL||"").trim())}};
+export async function schemaDiagnostics(env, rawOffset=0){
+  const offset = typeof rawOffset === "number" || (typeof rawOffset === "string" && /^\d+$/.test(rawOffset)) ? Number(rawOffset) : NaN;
+  if (!Number.isSafeInteger(offset) || offset < 0 || offset >= specs.length || offset % DIAGNOSTIC_BATCH_SIZE !== 0) {
+    throw Object.assign(new Error("Ungültiger Diagnose-Abschnitt."), {status:400,code:"DIAGNOSTIC_OFFSET_INVALID"});
+  }
+  const batch = specs.slice(offset, offset + DIAGNOSTIC_BATCH_SIZE);
+  const checks=[];
+  for(let i=0;i<batch.length;i+=3){
+    checks.push(...await Promise.all(batch.slice(i,i+3).map(async([table,columns])=>{
+      const started=Date.now();
+      try{
+        await db(env,table,{query:{select:columns,limit:"0"}});
+        return {table,ok:true,ms:Date.now()-started};
+      }catch(e){
+        const message=String(e?.message||e);
+        const skipped=/too many subrequests/i.test(message);
+        return {table,ok:false,ms:Date.now()-started,code:skipped?"WORKER_SUBREQUEST_LIMIT":e?.code||null,
+          ...(skipped?{skipped:true}:{}),
+          error:skipped?"Worker-Limit erreicht; Tabelle wurde nicht geprüft.":message.slice(0,240)};
+      }
+    })));
+  }
+  const next=offset+batch.length;
+  return {success:true,version:"90.1",checkedAt:new Date().toISOString(),offset,total:specs.length,
+    nextOffset:next<specs.length?next:null,checks,failed:checks.filter(x=>!x.ok),
+    googleSheets:{configured:Boolean(String(env.GOOGLE_SHEETS_API_URL||"").trim())}};
 }
