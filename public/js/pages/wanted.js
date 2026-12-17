@@ -621,47 +621,62 @@
 
   function formError(message){const el=$("boloFormError");if(el){el.textContent=message;el.hidden=!message;}}
   function saveModal(button) {
+    if (state.modalBusy) return false;
     formError("");
     const data = collectFormData();
     const error = validateForm(data);
     if (error) {
       formError(error);
+      window.FIB_MDT_NOTIFICATIONS?.error("BOLO-Eingabe prüfen",error);
       return false;
     }
 
-    const t = token();
+    const t = token(),mode=state.modalMode,entryId=state.modalId;
     if (!t) {
-      showModalError("Sitzung abgelaufen", "Es ist keine gültige Sitzung mehr vorhanden.");
+      const message="Es ist keine gültige Sitzung mehr vorhanden.";
+      formError(message);
+      window.FIB_MDT_NOTIFICATIONS?.error("Sitzung abgelaufen",message);
+      return false;
+    }
+    if (mode==="create"?!state.permissions.create:mode!=="edit"||!state.permissions.edit||!entryId) {
+      formError("Keine Berechtigung für diesen Vorgang.");
+      window.FIB_MDT_NOTIFICATIONS?.error("Kein Zugriff","Keine Berechtigung für diesen Vorgang.");
       return false;
     }
 
+    const formNode=$("wantedFieldName"),mount=$("wantedActiveBody");
+    const sameForm=()=>formNode?.isConnected&&$("wantedFieldName")===formNode&&$("wantedActiveBody")===mount;
     const busyButton = button || state.modalButton || getSaveButton();
+    state.modalBusy=true;
     state.modalButton = busyButton || null;
 
-    if (busyButton && modal() && modal().setButtonLoading) {
-      modal().setButtonLoading(busyButton, true, state.modalMode === "create" ? "Wird erstellt ..." : "Wird gespeichert ...");
+    if (busyButton && modal()?.setButtonLoading) {
+      modal().setButtonLoading(busyButton, true, mode === "create" ? "Wird erstellt ..." : "Wird gespeichert ...");
     }
 
     const success = function() {
-      closeModal();
-      loadWanted(true);
+      state.modalBusy=false;
+      if(sameForm())closeModal();
+      if($("wantedActiveBody")===mount)loadWanted(true);
+      window.FIB_MDT_NOTIFICATIONS?.success(mode==="create"?"BOLO erstellt":"BOLO gespeichert","Der Eintrag wurde erfolgreich gespeichert.");
     };
 
     const failure = function(errorObj) {
-      if (busyButton && modal() && modal().setButtonLoading) {
-        modal().setButtonLoading(busyButton, false, state.modalMode === "create" ? "BOLO erstellen" : "Speichern");
+      state.modalBusy=false;
+      if(!sameForm())return;
+      if (busyButton && modal()?.setButtonLoading) {
+        modal().setButtonLoading(busyButton, false, mode === "create" ? "BOLO erstellen" : "Speichern");
       }
-      formError(errorObj?.message || "BOLO konnte nicht gespeichert werden.");
+      const message=errorObj?.message || "BOLO konnte nicht gespeichert werden.";
+      formError(message);
+      window.FIB_MDT_NOTIFICATIONS?.error("BOLO konnte nicht gespeichert werden",message);
     };
 
-    if (state.modalMode === "create") {
-      if (!state.permissions.create) return false;
+    if (mode === "create") {
       CloudApi.run.withSuccessHandler(success).withFailureHandler(failure).createWanted(t, data);
     } else {
-      if (!state.permissions.edit || !state.modalId) return false;
-      CloudApi.run.withSuccessHandler(success).withFailureHandler(failure).updateWanted(t, state.modalId, data);
+      CloudApi.run.withSuccessHandler(success).withFailureHandler(failure).updateWanted(t, entryId, data);
     }
-
     return true;
   }
 

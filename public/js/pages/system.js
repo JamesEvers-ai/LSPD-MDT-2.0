@@ -4990,15 +4990,46 @@ function createRankFromModal() {
     const button=document.getElementById("v80DiagnosticRun"), output=document.getElementById("v80DiagnosticResult");
     button.addEventListener("click",async()=>{
       if(button.disabled)return;
-      button.disabled=true;output.textContent="Datenbankschema wird geprüft …";
+      button.disabled=true;
+      const checks=[],seen=new Set(),session=getSystemSessionToken();
+      let nextOffset=0,total=null,configured=false,version=null;
+      const summary=document.createElement("p"),list=document.createElement("ul");
+      output.replaceChildren(summary,list);
+      summary.textContent="Datenbankschema wird geprüft …";
       try{
-        const report=await window.runServer("getApiDiagnostics",getSystemSessionToken());
+        do{
+          const report=await window.runServer("getApiDiagnostics",session,nextOffset);
+          if(!diagnosticPanel.isConnected)return;
+          if(session!==getSystemSessionToken())return;
+          if(report.version!=="90.1"||!Array.isArray(report.checks)||report.offset!==nextOffset||
+             !Number.isSafeInteger(report.total)||report.total<1||report.total>1000||
+             (total!==null&&total!==report.total)||(version!==null&&version!==report.version)||
+             !report.checks.length||report.checks.length>20||
+             (report.nextOffset!==null&&report.nextOffset!==nextOffset+report.checks.length)){
+            throw new Error("Unvollständige oder abweichende API-Antwort. Bitte MDT neu laden.");
+          }
+          total=report.total;version=report.version;configured=report.googleSheets?.configured===true;
+          for(const row of report.checks){
+            if(seen.has(row.table)||checks.length>=total)throw new Error("Doppelte Diagnose-Ergebnisse. Bitte erneut prüfen.");
+            seen.add(row.table);checks.push(row);
+            const li=document.createElement("li");
+            li.textContent=`${row.ok?"OK":row.skipped?"Nicht geprüft":"Fehler"} · ${row.table} · ${row.ms} ms${row.error?" · "+row.error:""}`;
+            li.className=row.ok?"v80-check-ok":"v80-check-error";list.append(li);
+          }
+          nextOffset=report.nextOffset;
+          summary.textContent=`Datenbankschema wird geprüft … ${checks.length} von ${total}`;
+        }while(nextOffset!==null);
+        if(checks.length!==total)throw new Error("Nicht alle Tabellen wurden geprüft.");
+        const failed=checks.filter(row=>!row.ok).length;
+        summary.textContent=`${total-failed} von ${total} Prüfungen erfolgreich · Google-Sheets-Verbindung konfiguriert: ${configured?"Ja":"Nein"}`;
+        const notice=window.FIB_MDT_NOTIFICATIONS;
+        if(failed)notice?.error("Datenbankdiagnose",`${failed} Prüfung(en) fehlgeschlagen oder nicht durchgeführt. Details in der Systemverwaltung.`);
+        else notice?.success("Datenbankdiagnose",`Alle ${total} Prüfungen erfolgreich.`);
+      }catch(error){
         if(!diagnosticPanel.isConnected)return;
-        output.replaceChildren();
-        const summary=document.createElement("p");summary.textContent=`${report.checks.length-report.failed.length} von ${report.checks.length} Prüfungen erfolgreich · Google-Sheets-Verbindung konfiguriert: ${report.googleSheets.configured?"Ja":"Nein"}`;output.append(summary);
-        const list=document.createElement("ul");
-        for(const row of report.checks){const li=document.createElement("li");li.textContent=`${row.ok?"OK":"Fehler"} · ${row.table} · ${row.ms} ms${row.error?" · "+row.error:""}`;li.className=row.ok?"v80-check-ok":"v80-check-error";list.append(li);}output.append(list);
-      }catch(error){output.textContent=`Diagnose fehlgeschlagen: ${error.message||error}${error.requestId?" · Referenz: "+error.requestId:""}`;}
+        summary.textContent=`Diagnose unvollständig (${checks.length}${total!==null?" von "+total:""} Ergebnisse): ${error.message||error}${error.requestId?" · Referenz: "+error.requestId:""}`;
+        window.FIB_MDT_NOTIFICATIONS?.error("Diagnose unvollständig","Bitte erneut starten. Bisherige Ergebnisse bleiben sichtbar.");
+      }
       finally{button.disabled=false;}
     });
   }

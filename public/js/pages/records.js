@@ -166,6 +166,10 @@
 
   function notifyRecords(type, title, message) {
     try {
+      if (window.FIB_MDT_NOTIFICATIONS?.show) {
+        window.FIB_MDT_NOTIFICATIONS.show(type, title, message);
+        return;
+      }
       if (typeof notify === "function") {
         notify(type, title, message);
         return;
