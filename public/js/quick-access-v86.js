@@ -13,7 +13,7 @@ const token=()=>sessionStorage.getItem('fib_mdt_session')||'';
 const allowed=()=>nav.items();const allowedPage=page=>allowed().find(x=>x.id===page);
 const norm=v=>String(v??'').normalize('NFKD').replace(/\p{M}/gu,'').toLocaleLowerCase('de');
 const terms=v=>norm(v).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-const aliases={patrols:'streife dispatch funk',officers:'mitarbeiter dienstnummer badge callsign personal',regulations:'dienstordnung SOP vorschrift',fines:'tatbestand strafgesetz stgb miranda',wanted:'fahndung',armory:'ausrüstung waffenkammer', 'academy-documents':'ausbildung PA schulungsunterlagen', 'command-center':'führung high command', 'duty-history':'dienststunden',workspace:'abteilung division'};
+const aliases={laws:"gesetz rechtsbibliothek stgb stpo gesetzbuch paragraph gesetze",patrols:'streife dispatch funk',officers:'mitarbeiter dienstnummer badge callsign personal',regulations:'dienstordnung SOP vorschrift',fines:'tatbestand strafgesetz stgb miranda',wanted:'fahndung',armory:'ausrüstung waffenkammer', 'academy-documents':'ausbildung PA schulungsunterlagen', 'command-center':'führung high command', 'duty-history':'dienststunden',workspace:'abteilung division'};
 const key=()=>`lspd.quick.v86.${account}`;
 function read(){try{const a=JSON.parse(localStorage.getItem(key())||'[]');return Array.isArray(a)?[...new Set(a.filter(x=>typeof x==='string'))].slice(0,12):[];}catch{return [];}}
 function save(){try{localStorage.setItem(key(),JSON.stringify(favorites));}catch{}}

@@ -1,0 +1,42 @@
+<style>
+#lspdLaws{color:var(--l89-fg-d6e2f0,#18324e);padding:20px 24px 40px;display:grid;gap:14px;min-width:0;font:14px/1.5 Inter,"Segoe UI",Arial,sans-serif}
+#lspdLaws *{box-sizing:border-box}
+#lspdLaws .law-hero{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:linear-gradient(110deg,#112c48,#1d507c);border-left:4px solid #e8bf37;border-radius:12px;padding:22px 26px;color:white}
+#lspdLaws .law-hero h1{font-size:24px;color:white!important;margin:0}#lspdLaws .law-hero p{margin:4px 0 0;color:#e3edf7!important}
+#lspdLaws .law-panel{background:var(--l89-bg-141a22,#fff);border:1px solid var(--l89-line-405164,#d5e0ec);border-radius:10px;padding:16px;min-width:0}
+#lspdLaws .law-toolbar,.law-actions{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+#lspdLaws .law-toolbar label,.law-editor label{display:grid;gap:5px;font-weight:650;font-size:13px}
+#lspdLaws .law-search{flex:1;min-width:220px}
+#lspdLaws input,#lspdLaws select,.law-editor input,.law-editor textarea,.law-editor select{width:100%;padding:10px 12px;border:1px solid var(--l89-line-455565,#bdcddd);background:var(--l89-bg-141a22,#fff)!important;color:var(--l89-fg-d6e2f0,#18324e)!important;border-radius:7px;font:inherit}
+#lspdLaws button,.law-editor button{border:1px solid var(--l89-line-415569,#b8cce1);background:var(--l89-bg-141e28,#eaf2fa);color:var(--l89-fg-d3e4f3,#164773);padding:9px 13px;border-radius:7px;font:650 13px/1.4 Inter,"Segoe UI",Arial,sans-serif;cursor:pointer}
+#lspdLaws button:disabled{opacity:.55;cursor:default}#lspdLaws button.law-primary{background:#1b5080;color:#fff;border-color:#1b5080}#lspdLaws .law-hero button{background:#fff;color:#173b60}
+#lspdLaws .law-layout{display:grid;grid-template-columns:minmax(230px,320px) minmax(0,1fr);gap:14px;align-items:start}
+#lspdLaws h2{font-size:16px;margin:0 0 10px;color:inherit}#lspdLaws .law-small{color:var(--l89-fg-b3c3d1,#526b81);font-size:12px}#lspdLaws #lawList{display:grid;gap:4px;max-height:62vh;overflow:auto;min-height:60px}
+#lspdLaws button.law-row{text-align:left;display:grid;gap:3px;background:transparent;color:inherit;white-space:normal;overflow-wrap:anywhere;border-color:transparent;border-radius:6px;border-left:3px solid transparent}
+#lspdLaws button.law-row:hover,#lspdLaws button.law-row[aria-pressed=true]{border-left-color:#d6ad36;background:var(--l89-bg-161e26,#edf3f9)}#lspdLaws .law-cat{font-weight:750;font-size:12px;padding:10px 8px 2px;color:var(--l89-fg-b3c3d1,#526b81)}
+#lspdLaws .law-pagination{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px}
+#lspdLaws #lawReader{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75;font-size:15px;margin-top:20px}
+#lspdLaws #lawTitle{font-size:23px;margin:0 0 6px;overflow-wrap:anywhere}
+#lspdLaws #lawSource{display:inline-block;margin-top:8px;color:var(--l89-fg-d3e4f3,#164773);overflow-wrap:anywhere}
+#lspdLaws [hidden],.law-editor [hidden]{display:none!important}.law-editor{display:grid;gap:13px;color:var(--l89-fg-d6e2f0,#18324e)}.law-editor .law-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.law-editor textarea{min-height:280px;resize:vertical;white-space:pre-wrap}.law-editor .law-error{color:var(--l89-fg-e1a3a3,#a12929)}.law-history-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}.law-history-rows{display:grid;gap:8px}
+@media(max-width:850px){#lspdLaws{padding:10px}#lspdLaws .law-layout{grid-template-columns:1fr}#lspdLaws #lawList{max-height:300px}.law-editor .law-fields{grid-template-columns:1fr}}
+</style>
+<section id="lspdLaws">
+ <header class="law-hero"><div><h1>Gesetzestexte</h1><p>Rechtsgrundlagen für den Dienst im LSPD</p></div><button id="lawNew" type="button" hidden>Gesetzestext hinzufügen</button></header>
+ <div class="law-panel law-toolbar">
+  <label class="law-search">Suche in Titel, Kategorie, Kürzel und Wortlaut<input id="lawSearch" type="search" maxlength="100" placeholder="z. B. § 12, Strafgesetzbuch …" autocomplete="off"></label>
+  <label id="lawStatusLabel" hidden>Status<select id="lawStatus"><option value="">Alle Fassungen</option><option value="published">Veröffentlicht</option><option value="draft">Entwurf</option><option value="archived">Archiviert</option></select></label>
+  <button id="lawRefresh" type="button">Aktualisieren</button>
+ </div>
+ <div class="law-layout">
+  <aside class="law-panel"><h2>Verzeichnis</h2><p id="lawNotice" class="law-small" role="status" aria-live="polite">Gesetzestexte werden geladen …</p><div id="lawList"></div><div class="law-pagination"><button id="lawPrev" type="button" disabled>Zurück</button><span id="lawPage" class="law-small"></span><button id="lawNext" type="button" disabled>Weiter</button></div></aside>
+  <article class="law-panel">
+   <div id="lawPlaceholder">Wähle einen Gesetzestext aus dem Verzeichnis.</div>
+   <div id="lawDetail" hidden><h2 id="lawTitle"></h2><div id="lawMeta" class="law-small"></div><a id="lawSource" target="_blank" rel="noopener noreferrer" hidden>Offizielle Quelle öffnen</a>
+    <div class="law-actions" style="margin-top:12px"><button id="lawEdit" type="button" hidden>Bearbeiten</button><button id="lawHistory" type="button" hidden>Versionshistorie</button><button id="lawCopy" type="button">Text kopieren</button></div>
+    <div id="lawReader"></div>
+   </div>
+  </article>
+ </div>
+</section>
+<script src="/js/pages/laws-v90-2.js?v=90.2.1"></script>

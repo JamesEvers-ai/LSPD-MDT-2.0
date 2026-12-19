@@ -113,10 +113,14 @@
     if(!r.width||!r.height||r.bottom<0||r.top>vh){close();return;}
     const w=Math.min(440,vw-20),below=Math.max(0,vh-r.bottom-15),above=Math.max(0,r.top-15);
     picker.style.width=w+'px';picker.style.left=Math.max(10,Math.min(r.left,vw-w-10))+'px';picker.style.right='auto';
-    picker.style.maxHeight='none';picker.style.top='0px';
-    const desired=Math.min(500,picker.scrollHeight+2),up=below<desired&&above>below;
+    const scroll=picker.querySelector('.fib-duty-picker-scroll'),top=scroll.scrollTop;
+    const head=picker.querySelector('.fib-duty-picker-head');
+    // Measure the full content from the inner scroll container instead of
+    // lifting maxHeight and losing the current scroll position.
+    const desired=Math.min(500,scroll.scrollHeight+head.getBoundingClientRect().height+2),up=below<desired&&above>below;
     const available=Math.min(500,up?above:below);if(available<64){close();return;}
     picker.style.maxHeight=available+'px';picker.style.top=(up?r.top-5-picker.getBoundingClientRect().height:r.bottom+5)+'px';
+    if(scroll.scrollTop!==top)scroll.scrollTop=top;
   }
   function open(key,trigger){
     if(!picker.hidden&&anchor===trigger){close();return;}

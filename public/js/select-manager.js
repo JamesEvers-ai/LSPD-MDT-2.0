@@ -6,19 +6,45 @@
   let current = null, frame = 0, serial = 0;
   const labelFor = option => option ? option.label : 'Auswählen';
   const disabled = s => s.select.matches(':disabled');
+  // A refresh may be triggered by an unrelated page mutation or by a
+  // repeated assignment of the same select value. Only rebuild for real
+  // option changes; never replace the open list during an ordinary refresh.
+  function optionSignature(select) {
+    const groups = new Map();
+    return JSON.stringify(Array.from(select.options, option => {
+      const group = option.parentElement?.tagName === 'OPTGROUP' ? option.parentElement : null;
+      if (group && !groups.has(group)) groups.set(group, groups.size);
+      return [option.value, option.label, option.selected, option.disabled, option.hidden,
+        group ? [groups.get(group), group.label, group.disabled, group.hidden] : null];
+    }));
+  }
+  function setStyle(node, property, value) {
+    if (node.style[property] !== value) node.style[property] = value;
+  }
   function sync(s) {
     const {select, trigger, label} = s;
-    label.textContent = select.selectedIndex < 0 ? select.dataset.placeholder || 'Auswählen' : labelFor(select.options[select.selectedIndex]);
-    trigger.title = label.textContent;
-    trigger.disabled = disabled(s);
-    if(select.style.width) s.wrapper.style.width=select.style.width;
-    if(select.style.maxWidth) s.wrapper.style.maxWidth=select.style.maxWidth;
+    const value = select.selectedIndex < 0 ? select.dataset.placeholder || 'Auswählen' : labelFor(select.options[select.selectedIndex]);
+    if (label.textContent !== value) label.textContent = value;
+    if (trigger.title !== value) trigger.title = value;
+    const isDisabled = disabled(s);
+    if (trigger.disabled !== isDisabled) trigger.disabled = isDisabled;
+    if(select.style.width) setStyle(s.wrapper,'width',select.style.width);
+    if(select.style.maxWidth) setStyle(s.wrapper,'maxWidth',select.style.maxWidth);
     const hidden = select.hidden || getComputedStyle(select).display === 'none';
     if (s.wrapper.hidden !== hidden) s.wrapper.hidden = hidden;
-    trigger.setAttribute('aria-required', String(select.required));
+    const required = String(select.required);
+    if (trigger.getAttribute('aria-required') !== required) trigger.setAttribute('aria-required', required);
     if (current === s) {
-      if (disabled(s)||hidden) close();
-      else { const scroll = s.menu.scrollTop; build(s); position(); if (current === s) s.menu.scrollTop = scroll; }
+      if (isDisabled||hidden) close();
+      else {
+        const signature = optionSignature(select);
+        if (signature !== s.signature) {
+          const scroll = s.menu.scrollTop;
+          build(s, signature);
+          position();
+          if (current === s) s.menu.scrollTop = scroll;
+        } else schedulePosition();
+      }
     }
   }
   function queueSync(s) {
@@ -35,7 +61,7 @@
       if (scroll) {const r=node.getBoundingClientRect(),m=s.menu.getBoundingClientRect();if(r.top<m.top)s.menu.scrollTop+=r.top-m.top;else if(r.bottom>m.bottom)s.menu.scrollTop+=r.bottom-m.bottom;}
     } else s.trigger.removeAttribute('aria-activedescendant');
   }
-  function build(s) {
+  function build(s, signature = optionSignature(s.select)) {
     const frag = document.createDocumentFragment();
     s.items = new Map();
     s.enabled = [];
@@ -61,6 +87,7 @@
     });
     if (!s.items.size) {const empty=document.createElement('div');empty.className='fib-ui-select-empty';empty.textContent='Keine Optionen verfügbar';frag.append(empty);}
     s.menu.replaceChildren(frag);
+    s.signature = signature;
     s.naturalWidth = null;
     active(s,s.enabled.includes(s.active) ? s.active : s.enabled.includes(s.select.selectedIndex) ? s.select.selectedIndex : s.enabled[0],false);
   }
@@ -92,14 +119,21 @@
     }
     const natural = s.naturalWidth;
     const width=Math.min(vw-2*edge,Math.max(r.width,Math.min(560,Math.max(180,natural+54))));
-    Object.assign(s.menu.style,{width:width+'px',left:Math.max(edge,Math.min(r.left,vw-edge-width))+'px',maxHeight:'none',top:'0px'});
+    const scroll = s.menu.scrollTop;
+    setStyle(s.menu,'width',width+'px');
+    setStyle(s.menu,'left',Math.max(edge,Math.min(r.left,vw-edge-width))+'px');
+    // scrollHeight includes the full scrollable content even under maxHeight.
+    // Removing maxHeight (as before) expands the list, which clamps scrollTop
+    // to zero on every reposition triggered by live updates.
     const desired=Math.min(340,s.menu.scrollHeight+2);
     const up=below<desired && above>below;
     const available=Math.floor(Math.min(340,up?above:below));
     if (available < 44) {close();return;}
-    s.menu.style.maxHeight=available+'px';
+    setStyle(s.menu,'maxHeight',available+'px');
     const height=s.menu.getBoundingClientRect().height;
-    s.menu.style.top=(up?r.top-gap-height:r.bottom+gap)+'px';
+    setStyle(s.menu,'top',(up?r.top-gap-height:r.bottom+gap)+'px');
+    // Preserve the viewport even when a resize changes the wrapping/height.
+    if (s.menu.scrollTop !== scroll) s.menu.scrollTop = scroll;
   }
   function schedulePosition(){if(current&&!frame)frame=requestAnimationFrame(()=>{frame=0;position();});}
   function close(restoreFocus=false) {
