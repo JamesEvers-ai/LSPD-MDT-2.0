@@ -22,6 +22,10 @@ export async function searchMDT(env,token,options={},recordTypes=()=>[]){
    return {items:found,limited:rows.length>=200};
   });
  }
+ add('laws','laws.view',async()=>{
+  const rows=await db(env,'lspd_laws',{query:{select:'id,title,category,reference',status:'eq.published',order:'title.asc,id.asc',limit:'200'}})||[];
+  return {items:rows.filter(r=>matches(terms,r.title,r.category,r.reference)).map(r=>result('laws',r,r.title,[r.category,r.reference].filter(Boolean).join(' · '))),limited:rows.length>=200};
+ });
  if(au.master||au.department)add('academy-documents','academy.view',async()=>{
   const r=await academyDispatch('academyGetData',[token,{page:'documents',mode:'learn'}],env,token);const rows=r.documents||[];
   return {items:rows.filter(x=>matches(terms,x.title,x.category)).map(x=>result('academy-documents',x,x.title,x.category)),limited:rows.length>=200};

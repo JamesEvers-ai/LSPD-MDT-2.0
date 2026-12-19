@@ -27,6 +27,8 @@ export const usedPermissionKeys=new Set([
   "gangs.evidence.view",
   "ifines.manage",
   "ifines.view",
+  "laws.manage",
+  "laws.view",
   "lawyers.view",
   "logs.view",
   "officers.edit",

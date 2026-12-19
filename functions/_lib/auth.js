@@ -201,7 +201,7 @@ export async function getPermissions(env, user, {fresh=false}={}) {
   const epoch=authEpoch;
   const [ranks,department,scope]=await Promise.all([rankRows(env,{fresh}),getUserDepartment(env,user.id,{fresh}),getDepartmentPermissionScope(env,{fresh})]);
   const rank=ranks.find(r=>String(r.name)===String(user.rank||""))||ranks.find(r=>String(r.id)===String(user.rank||""));
-  const ids=new Set(rank?.id?(await allRows(env,"rank_permissions",{select:"permission_id",rank_id:`eq.${rank.id}`,order:"permission_id.asc"})).map(x=>String(x.permission_id)):[]);
+  const ids=new Set(rank?.id&&rank.active!==false?(await allRows(env,"rank_permissions",{select:"permission_id",rank_id:`eq.${rank.id}`,order:"permission_id.asc"})).map(x=>String(x.permission_id)):[]);
   const permissions=scope.permissions.filter(p=>ids.has(String(p.id)));
   const byDepartment = new Map(scope.byDepartment || []);
   const departmentPermissions = department ? (byDepartment.get(department) || []) : [];

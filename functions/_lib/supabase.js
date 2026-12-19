@@ -61,7 +61,7 @@ export function json(data, status = 200, extraHeaders = {}) {
   });
 }
 export async function readJson(request) {
-  try { return await request.json(); } catch { return {}; }
+  try { const data=await request.json(); if(!data||typeof data!=="object"||Array.isArray(data))throw Error(); return data; } catch { throw Object.assign(new Error("Ungültige JSON-Anfrage."),{status:400,code:"INVALID_JSON"}); }
 }
 export function corsHeaders() {
   return { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };

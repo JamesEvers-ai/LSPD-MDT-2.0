@@ -1,3 +1,4 @@
+import {lawsDispatch} from "../_lib/laws.js";
 import {dispatchStaffing} from "../_lib/dispatch-staffing.js";
 import {searchMDT} from "../_lib/global-search.js";
 import {documentDispatch,audienceContext,visibleDocuments,documentAcknowledgements,normalizeDistribution,filterDocumentNotices,distributionColumns} from "../_lib/document-distribution.js";
@@ -409,7 +410,8 @@ async function uniformDispatch(method,args,env,token){
     const saved=itemId
       ? (await db(env,"fib_uniform_catalog",{method:"PATCH",query:{id:`eq.${itemId}`,select:"id,name,uniform_class,description,image_url,organization_units,active,created_at,updated_at"},body:row,prefer:"return=representation"}))?.[0]
       : (await db(env,"fib_uniform_catalog",{method:"POST",query:{select:"id,name,uniform_class,description,image_url,organization_units,active,created_at,updated_at"},body:{...row,id:id("UNI"),created_at:new Date().toISOString()},prefer:"return=representation"}))?.[0];
-    return {success:true,item:saved||row};
+    if(!saved)throw recordError("Die Datenbank hat die Speicherung nicht bestätigt. Bitte die Liste aktualisieren.",itemId?404:502);
+    return {success:true,item:saved};
   }
   if(method==="deleteUniformCatalogItem"){
     const au=await authz(env,token);
@@ -479,7 +481,7 @@ async function financeDispatch(method,args,env,token){
       return patchOpen(existingId,{...payload,reviewed_at:null,reviewed_by:null,reviewed_by_name:null,rejection_reason:null},["pending","rejected"],uid,text(d.expectedUpdatedAt));
     }
     const row={id:id("BON"),...payload,submitted_at:now,created_at:now,created_by:au.user.id,created_by_name:au.user.name};
-    const saved=await db(env,"fib_bonus_payouts",{method:"POST",query:{select:"*"},body:row,prefer:"return=representation"});return saved?.[0]||row;
+    const saved=await db(env,"fib_bonus_payouts",{method:"POST",query:{select:"*"},body:row,prefer:"return=representation"});if(!saved?.length)throw recordError("Die Datenbank hat die Speicherung nicht bestätigt. Bitte die Liste aktualisieren.",502);return saved[0];
   }
   if(method==="approveBonusSubmission"||method==="rejectBonusSubmission"){
     const au=await authz(env,token,"bonuses.manage"),rid=text(args[1]),reject=method==="rejectBonusSubmission",reason=reject?text(args[2]):"";
@@ -538,7 +540,7 @@ async function vacationDispatch(method,args,env,token){
     const meta={entry_type:"vacation_request",start_date:start,end_date:end,reason,employee_id:au.user.id,employee_name:au.user.name};
     const row={id:id("VAC"),title:`Urlaubsantrag – ${au.user.name}`,description:reason,status:"pending",event_date:s.toISOString(),metadata:meta,created_by:au.user.id,created_by_name:au.user.name,created_at:now,updated_at:now};
     const saved=await db(env,"fib_vacations",{method:"POST",query:{select:"id,title,description,status,event_date,metadata,created_by,created_by_name,created_at,updated_at"},body:row,prefer:"return=representation"});
-    return normalizeModuleRow(saved?.[0]||row);
+    if(!saved?.length)throw recordError("Die Datenbank hat die Speicherung nicht bestätigt. Bitte die Liste aktualisieren.",502);return normalizeModuleRow(saved[0]);
   }
   if(method==="approveVacationRequest"||method==="rejectVacationRequest"){
     const au=await authz(env,token,"vacations.view");if(!canManageVacations(au))throw recordError("Keine Berechtigung zur Urlaubsentscheidung.",403);
@@ -564,9 +566,9 @@ async function vacationDispatch(method,args,env,token){
 
 async function moduleDispatch(method,args,env,token){
  const actions={getModuleItems:"list",createModuleItem:"create",updateModuleItem:"update",deleteModuleItem:"delete"};
- const action=actions[method]; if(!action)return undefined;
+ const action=Object.hasOwn(actions,method)?actions[method]:null; if(!action)return undefined;
  const moduleKey=text(action==="list"?args[1]:args[action==="create"?1:1]).toLowerCase();
- const cfg=MODULES[moduleKey]; if(!cfg)throw Object.assign(new Error("Unbekanntes MDT-Modul."),{status:400});
+ const cfg=Object.hasOwn(MODULES,moduleKey)?MODULES[moduleKey]:null; if(!cfg)throw Object.assign(new Error("Unbekanntes MDT-Modul."),{status:400});
  if(moduleKey==="vacations")throw recordError("Bitte die Urlaubsantragsfunktionen verwenden.",403);
  const auth=await authz(env,token,moduleKey==="calendar"&&action==="list"?undefined:cfg.view);
  const briefing=moduleKey==="dispatchbriefing";
@@ -603,7 +605,7 @@ async function moduleDispatch(method,args,env,token){
    if(row.description.length>20000)throw recordError("Leitstelleninformationen dürfen maximal 20.000 Zeichen enthalten.",400);
    row.metadata={entry_type:"dispatch_briefing",application:"lspd",updated_by_name:auth.user.name};
   }
-  const saved=await db(env,cfg.table,{method:"POST",query:{select:itemColumns},body:row,prefer:"return=representation"}); return normalizeModuleRow(saved?.[0]||row);
+  const saved=await db(env,cfg.table,{method:"POST",query:{select:itemColumns},body:row,prefer:"return=representation"}); if(!saved?.length)throw recordError("Die Datenbank hat die Speicherung nicht bestätigt. Bitte die Liste aktualisieren.",502);return normalizeModuleRow(saved[0]);
  }
  const itemId=text(args[2]); if(!itemId)throw new Error("Ein Eintrag muss ausgewählt werden.");if(moduleKey==="calendar"&&itemId.startsWith("vacation:"))throw recordError("Urlaub nur über den Urlaubsantrag ändern.",403);
  if(action==="delete") {await db(env,cfg.table,{method:"DELETE",query:{id:`eq.${itemId}`},prefer:"return=minimal"});return {success:true};}
@@ -678,7 +680,7 @@ async function internalFineDispatch(method,args,env,token){
   let saved;
   if(text(d.id)) saved=await db(env,"fib_internal_fine_catalog",{method:"PATCH",query:{id:`eq.${text(d.id)}`,select:"id,item_type,category_id,title,description,amount,sanction_type,sanction_value,sanction_unit,sanction_components,active,sort_order,created_at,created_by,updated_at"},body:row,prefer:"return=representation"});
   else {row.id=id("IFC");row.created_at=new Date().toISOString();row.created_by=au.user.id;saved=await db(env,"fib_internal_fine_catalog",{method:"POST",query:{select:"id,item_type,category_id,title,description,amount,sanction_type,sanction_value,sanction_unit,sanction_components,active,sort_order,created_at,created_by,updated_at"},body:row,prefer:"return=representation"});}
-  return saved?.[0]||row;
+  if(!saved?.length)throw recordError("Die Datenbank hat die Speicherung nicht bestätigt. Bitte die Liste aktualisieren.",502);return saved[0];
  }
  if(method==="deleteInternalFineCatalogItem"){
   const au=await authz(env,token),itemId=text(args[1]);if(!au.master)throw Object.assign(new Error("Nur Master-Benutzer dürfen den Sanktionskatalog verwalten."),{status:403});if(!itemId)throw new Error("Eintrag fehlt.");
@@ -701,7 +703,7 @@ async function internalFineDispatch(method,args,env,token){
   const now=new Date().toISOString(),idValue=id("IFB"),amount=components.length===1&&components[0].type==="fine"?Number(components[0].amount):null;
   const metadata={record_type:"internal_fine_case",fine_id:item.id,fine_title:title,sanction_type:components.length===1?components[0].type:"composite",sanction_label:components.map(c=>c.label||sanctionLabel(c.type)).join(" + "),amount,sanction_value:components.length===1?components[0].value??null:null,sanction_unit:components.length===1?components[0].unit||"":"",sanction_components:components,personnel_id:user.id,personnel_name:user.name,personnel_rank:rank,service_number:p.service_number||"",call_sign:p.call_sign||"",department:p.department||"",unit:p.unit||"",reason:text(d.reason),issued_by:au.user.id,issued_by_name:au.user.name};
   const row={id:idValue,title:`${sanctionLabel(type)}: ${title} – ${user.name}`,description:text(d.reason)||item.description||`Interne Sanktion: ${title}`,status:"active",event_date:now,metadata,created_by:au.user.id,created_by_name:au.user.name,created_at:now,updated_at:now};
-  const saved=await db(env,"fib_internal_fines",{method:"POST",query:{select:"id,title,description,status,event_date,metadata,created_by,created_by_name,created_at,updated_at"},body:row,prefer:"return=representation"});await writePersonnelHistory(env,au,personId,"sanction_issued",`Interne Sanktion „${title}“ festgesetzt: ${components.map(c=>c.label||sanctionLabel(c.type)).join(" + ")}.`);return normalizeModuleRow(saved?.[0]||row);
+  const saved=await db(env,"fib_internal_fines",{method:"POST",query:{select:"id,title,description,status,event_date,metadata,created_by,created_by_name,created_at,updated_at"},body:row,prefer:"return=representation"});if(!saved?.length)throw recordError("Die Datenbank hat die Sanktion nicht bestätigt. Bitte die Liste aktualisieren.",502);await writePersonnelHistory(env,au,personId,"sanction_issued",`Interne Sanktion „${title}“ festgesetzt: ${components.map(c=>c.label||sanctionLabel(c.type)).join(" + ")}.`);if(!saved?.length)throw recordError("Die Datenbank hat die Speicherung nicht bestätigt. Bitte die Liste aktualisieren.",502);return normalizeModuleRow(saved[0]);
  }
 }
 
@@ -717,7 +719,7 @@ async function persistRecord(env,options){
  try{return await db(env,"fib_records",options);}
  catch(error){
   if(error?.code==="23514"&&/\bfib_records_(?:security|type)_check\b/.test(String(error.message))){
-   throw Object.assign(new Error("Die Akte wurde nicht gespeichert: Die Datenbank-Sicherheitsregel passt nicht zur Aktenart. Bitte einen Master informieren (v90.1, RECORD_SECURITY_SCHEMA_MISMATCH). Deine Eingaben können nach der Korrektur erneut gespeichert werden."),{status:409,code:"RECORD_SECURITY_SCHEMA_MISMATCH"});
+   throw Object.assign(new Error("Die Akte wurde nicht gespeichert: Die Datenbank-Sicherheitsregel passt nicht zur Aktenart. Bitte einen Master informieren (v90.2.1, RECORD_SECURITY_SCHEMA_MISMATCH). Deine Eingaben können nach der Korrektur erneut gespeichert werden."),{status:409,code:"RECORD_SECURITY_SCHEMA_MISMATCH"});
   }
   throw error;
  }
@@ -832,6 +834,9 @@ function boloFields(d){
  if(d.armed!==undefined)result.armed=d.armed===true;
  if(d.image_url!==undefined){const v=text(d.image_url);if(v){try{if(new URL(v).protocol!=="https:")throw Error();}catch{throw recordError("Nur HTTPS-Bildlinks sind zulässig.",400);}}result.image_url=v||null;}
  if(result.name!==undefined&&!result.name)throw recordError("Name ist erforderlich.",400);
+ if(result.reason!==undefined&&!result.reason)throw recordError("BOLO-Grund ist erforderlich.",400);
+ for(const field of ["type","status","danger_level"])if(result[field]!==undefined&&!result[field])throw recordError("Ungültige BOLO-Auswahl.",400);
+ if(result.status)result.status=result.status.toLowerCase();
  if(result.expires_on&&result.wanted_since&&result.expires_on<result.wanted_since)throw recordError("Ablaufdatum liegt vor dem Startdatum.",400);
  if(result.type&&!['person','vehicle'].includes(result.type))throw recordError("Ungültige BOLO-Art.",400);
  if(result.status&&!['wanted','observation','captured'].includes(result.status.toLowerCase()))throw recordError("Ungültiger BOLO-Status.",400);
@@ -847,6 +852,7 @@ async function dispatchCore(method,args,env,token){
  const pass=await academyPassDispatch(method,args,env,token);if(pass!==undefined)return pass;
  const assistant=await personnelAssistantDispatch(method,args,env,token);if(assistant!==undefined)return assistant;
  const documentResult=await documentDispatch(method,args,env,token);if(documentResult!==undefined)return documentResult;
+ const laws=await lawsDispatch(method,args,env,token);if(laws!==undefined)return laws;
  const regulation=await regulationDispatch(method,args,env,token,authz);if(regulation!==undefined)return regulation;
  const notice=await notificationDispatch(method,args,env,token);if(notice!==undefined)return notice;
  const workflow=await workflowDispatch(method,args,env,token,authz);if(workflow!==undefined)return workflow;
@@ -879,7 +885,8 @@ async function dispatchCore(method,args,env,token){
   const saved=itemId
    ? (await db(env,"fib_vehicle_catalog",{method:"PATCH",query:{id:`eq.${itemId}`,select:"id,name,vehicle_class,image_url,description,active,created_at,updated_at",},body:row,prefer:"return=representation"}))?.[0]
    : (await db(env,"fib_vehicle_catalog",{method:"POST",query:{select:"id,name,vehicle_class,image_url,description,active,created_at,updated_at"},body:{...row,id:id("VEH"),created_at:new Date().toISOString()},prefer:"return=representation"}))?.[0];
-  return {success:true,item:saved||row};
+  if(!saved)throw recordError("Die Datenbank hat die Speicherung nicht bestätigt. Bitte die Liste aktualisieren.",itemId?404:502);
+    return {success:true,item:saved};
  }
  if(method==="deleteVehicleCatalogItem"){
   const au=await authz(env,token,"vehicles.manage");
@@ -1355,7 +1362,7 @@ async function dispatchCore(method,args,env,token){
  }
  // Wanted records (Supabase table: wanted)
  if(method==="getWantedConfig"){const au=await authz(env,token,"wanted.view");return {master:au.master,permissions:{view:effectivePermission(au,"wanted.view"),create:effectivePermission(au,"wanted.create"),edit:effectivePermission(au,"wanted.edit"),delete:effectivePermission(au,"wanted.delete")},types:[{id:"person",label:"Person"},{id:"vehicle",label:"Fahrzeug"}],statuses:[{id:"wanted",label:"Gesucht",className:"active"},{id:"observation",label:"Beobachtung",className:"watch"},{id:"captured",label:"Geschlossen",className:"captured"}],dangerLevels:[{id:"low",label:"Niedrig"},{id:"medium",label:"Mittel"},{id:"high",label:"Hoch"},{id:"extreme",label:"Sehr hoch"}]};}
- if(method==="getWanted"||method==="getWantedEntries"){await authz(env,token,"wanted.view");const search=text(args[1]);const q={select:"*",order:"created_at.desc",limit:String(Math.min(200,Math.max(1,Number(args[2])||100)))};if(search)q.or=`(name.ilike.*${search}*,plate.ilike.*${search}*,reason.ilike.*${search}*,description.ilike.*${search}*)`;return (await db(env,"fib_wanted",{query:q})||[]).map(publicBolo);}
+ if(method==="getWanted"||method==="getWantedEntries"){await authz(env,token,"wanted.view");const search=text(args[1]).slice(0,100).replace(/[^\p{L}\p{N}\s§-]/gu," ").replace(/\s+/g," ").trim();const q={select:"*",order:"created_at.desc",limit:String(Math.min(200,Math.max(1,Number(args[2])||100)))};if(search)q.or=`(name.ilike.*${search}*,plate.ilike.*${search}*,reason.ilike.*${search}*,description.ilike.*${search}*)`;return (await db(env,"fib_wanted",{query:q})||[]).map(publicBolo);}
  if(method==="getWantedEntry"){await authz(env,token,"wanted.view");const r=await db(env,"fib_wanted",{query:{select:"*",id:`eq.${text(args[1])}`,limit:"1"}});if(!r?.length)throw new Error("Fahndung nicht gefunden.");return publicBolo(r[0]);}
  if(method==="createWanted"){
   const au=await authz(env,token,"wanted.create",{fresh:true}),d=args[1]||{};
@@ -1391,7 +1398,7 @@ async function dispatchCore(method,args,env,token){
   const au=await authz(env,token,"records.view"),sid=text(args[1]);const rows=await db(env,"fib_record_shares",{query:{select:"id,record_id",id:`eq.${sid}`,limit:"1"}});if(!rows?.length)throw recordError("Freigabe nicht verfügbar.",403);
   await recordById(env,au,rows[0].record_id,"edit");await db(env,"fib_record_shares",{method:"PATCH",query:{id:`eq.${sid}`},body:{revoked_at:new Date().toISOString()},prefer:"return=minimal"});return {success:true};
  }
- if(method==="getExternalRecord") {const raw=text(args[0]);if(!raw)throw new Error("Ungültiger Freigabe-Link.");const shares=await db(env,"fib_record_shares",{query:{select:"id,record_id,expires_at,revoked_at",token_hash:`eq.${await sha256(raw)}`,limit:"1"}});const sh=shares?.[0];if(!sh||sh.revoked_at||Date.parse(sh.expires_at)<=Date.now())throw Object.assign(new Error("Diese externe Aktenfreigabe ist ungültig oder abgelaufen."),{status:404});const records=await db(env,"fib_records",{query:{select:"id,case_number,type,title,subject,status,classification,summary,content,created_at,created_by_name,updated_at,updated_by_name",id:`eq.${sh.record_id}`,limit:"1"}});if(!records?.length)throw Object.assign(new Error("Akte nicht gefunden."),{status:404});return records[0];}
+ if(method==="getExternalRecord") {const raw=text(args[0]);if(!raw)throw recordError("Ungültiger Freigabe-Link.",400);const shares=await db(env,"fib_record_shares",{query:{select:"id,record_id,expires_at,revoked_at",token_hash:`eq.${await sha256(raw)}`,limit:"1"}});const sh=shares?.[0];if(!sh||sh.revoked_at||!Number.isFinite(Date.parse(sh.expires_at))||Date.parse(sh.expires_at)<=Date.now())throw Object.assign(new Error("Diese externe Aktenfreigabe ist ungültig oder abgelaufen."),{status:404});const records=await db(env,"fib_records",{query:{select:"id,case_number,type,title,subject,status,classification,summary,content,created_at,created_by_name,updated_at,updated_by_name",id:`eq.${sh.record_id}`,limit:"1"}});if(!records?.length)throw Object.assign(new Error("Akte nicht gefunden."),{status:404});return records[0];}
  if(method==="getDashboardStatistics"){
   const au=await authz(env,token,"dashboard.view");return dashboardStatistics(env,au,token,args[1]===true);
  }
@@ -1413,19 +1420,19 @@ async function dispatchCore(method,args,env,token){
   if(remove.length)await db(env,"rank_permissions",{method:"DELETE",query:{rank_id:`eq.${rid}`,permission_id:`in.(${remove.join(",")})`},prefer:"return=minimal"});
   if(add.length)await db(env,"rank_permissions",{method:"POST",body:add.map(pid=>({rank_id:rid,permission_id:pid})),prefer:"return=minimal"});clearAuthCaches();return {success:true};
  }
- if(method==="systemCreateRank"){await authz(env,token,"system.ranks.manage",{fresh:true});const d=args[1]||{};const row={id:text(d.id)||id("R"),name:text(d.name||d.Name),short_name:text(d.shortName||d.short_name||d.ShortName),level:Number(d.level||d.Level||0),active:d.active!==false&&d.Active!==false};const r=await db(env,"ranks",{method:"POST",query:{select:"*"},body:row,prefer:"return=representation"});clearAuthCaches();return r?.[0]||row;}
- if(method==="systemUpdateRank"){await authz(env,token,"system.ranks.manage",{fresh:true});const rid=text(args[1]),d=args[2]||{};const patch={};for(const [k,keys] of Object.entries({name:["name","Name"],short_name:["shortName","short_name","ShortName"],level:["level","Level"],active:["active","Active"]})){const found=keys.find(x=>d[x]!==undefined);if(found)patch[k]=k==="level"?Number(d[found]):k==="active"?(d[found]===true||String(d[found]).toLowerCase()==="true"):text(d[found]);}const r=await db(env,"ranks",{method:"PATCH",query:{id:`eq.${rid}`,select:"*"},body:patch,prefer:"return=representation"});clearAuthCaches();return r?.[0]||{success:true};}
+ if(method==="systemCreateRank"){await authz(env,token,"system.ranks.manage",{fresh:true});const d=args[1]||{};const row={id:text(d.id)||id("R"),name:text(d.name||d.Name),short_name:text(d.shortName||d.short_name||d.ShortName),level:Number(d.level||d.Level||0),active:d.active!==false&&d.Active!==false};const r=await db(env,"ranks",{method:"POST",query:{select:"*"},body:row,prefer:"return=representation"});clearAuthCaches();if(!r?.length)throw recordError("Die Datenbank hat die Speicherung nicht bestätigt. Bitte die Liste aktualisieren.",502);return r[0];}
+ if(method==="systemUpdateRank"){await authz(env,token,"system.ranks.manage",{fresh:true});const rid=text(args[1]),d=args[2]||{};const patch={};for(const [k,keys] of Object.entries({name:["name","Name"],short_name:["shortName","short_name","ShortName"],level:["level","Level"],active:["active","Active"]})){const found=keys.find(x=>d[x]!==undefined);if(found)patch[k]=k==="level"?Number(d[found]):k==="active"?(d[found]===true||String(d[found]).toLowerCase()==="true"):text(d[found]);}const r=await db(env,"ranks",{method:"PATCH",query:{id:`eq.${rid}`,select:"*"},body:patch,prefer:"return=representation"});clearAuthCaches();if(!r?.length)throw recordError("Eintrag nicht mehr vorhanden. Bitte die Liste aktualisieren.",404);return r[0];}
  if(method==="systemCreatePermission"){
   await authz(env,token,"system.permissions.manage",{fresh:true});const d=args[1]||{};const key=text(d.key||d.permission||d.name),name=text(d.name||d.label||key),label=text(d.label||d.name||key);
   if(isFIBClassificationKey(key)||!isLspdPermission({id:d.id,key}))throw Object.assign(new Error("Diese Berechtigung gehört nicht zum LSPD."),{status:403});if(!key)throw new Error("Berechtigungsschlüssel fehlt.");if(!name)throw new Error("Name der Berechtigung fehlt.");
   const row={id:text(d.id)||id("PERM"),key,name,label,description:text(d.description),category:text(d.category)};
-  const r=await db(env,"permissions",{method:"POST",query:{select:"*"},body:row,prefer:"return=representation"});clearAuthCaches();return r?.[0]||row;
+  const r=await db(env,"permissions",{method:"POST",query:{select:"*"},body:row,prefer:"return=representation"});clearAuthCaches();if(!r?.length)throw recordError("Die Datenbank hat die Speicherung nicht bestätigt. Bitte die Liste aktualisieren.",502);return r[0];
  }
  if(method==="systemUpdatePermission"){
   await authz(env,token,"system.permissions.manage",{fresh:true});const d=args[2]||{};const patch={};for(const k of ["key","name","label","description","category"])if(d[k]!==undefined)patch[k]=text(d[k]);
   const existing=await db(env,"permissions",{query:{select:"id,key",id:`eq.${text(args[1])}`,limit:"1"}});if(!existing?.length||!isLspdPermission(existing[0])||isFIBClassificationKey(patch.key))throw Object.assign(new Error("Diese Berechtigung gehört nicht zum LSPD."),{status:403});
   if(patch.key!==undefined&&patch.key!==existing[0].key&&usedPermissionKeys.has(String(existing[0].key)))throw recordError("Dieser Berechtigungsschlüssel wird im MDT verwendet und darf nicht umbenannt werden.",400);
-  const r=await db(env,"permissions",{method:"PATCH",query:{id:`eq.${text(args[1])}`,select:"*"},body:patch,prefer:"return=representation"});clearAuthCaches();return r?.[0]||{success:true};
+  const r=await db(env,"permissions",{method:"PATCH",query:{id:`eq.${text(args[1])}`,select:"*"},body:patch,prefer:"return=representation"});clearAuthCaches();if(!r?.length)throw recordError("Eintrag nicht mehr vorhanden. Bitte die Liste aktualisieren.",404);return r[0];
  }
  if(method==="getApiDiagnostics"){
   await requireDiagnosticsMaster(env,token);
@@ -1451,7 +1458,7 @@ async function dispatchCore(method,args,env,token){
   if(add.length)await db(env,"department_permissions",{method:"POST",body:add.map(permission_id=>({id:id("DP"),department,permission_id,created_at:new Date().toISOString(),created_by:au.user.id})),prefer:"return=minimal"});
   clearAuthCaches();return {success:true};
  }
- if(method==="systemCreateUser"){const au=await authz(env,token,"system.users.manage",{fresh:true});const d=args[1]||{};if(d.master===true&&!au.master)throw Object.assign(new Error("Nur Master dürfen Master-Konten erstellen."),{status:403});const username=text(d.username||d.Username),name=text(d.name||d.Name),password=String(d.password||d.Password||"");if(!username||!name||!password)throw new Error("Benutzername, Name und Passwort sind erforderlich.");const salt=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,"0")).join("");const row={id:id("U"),username,name,rank:text(d.rankId||d.rank)||null,password_salt:salt,password_hash:await sha256(salt+password),active:d.active!==false,approved:d.approved!==false,master:d.master===true,created_at:new Date().toISOString()};const r=await db(env,"users",{method:"POST",query:{select:"id,username,name,rank,active,approved,master"},body:row,prefer:"return=representation"});return r?.[0]||{success:true};}
+ if(method==="systemCreateUser"){const au=await authz(env,token,"system.users.manage",{fresh:true});const d=args[1]||{};if(d.master===true&&!au.master)throw Object.assign(new Error("Nur Master dürfen Master-Konten erstellen."),{status:403});const username=text(d.username||d.Username),name=text(d.name||d.Name),password=String(d.password||d.Password||"");if(!username||!name||!password)throw new Error("Benutzername, Name und Passwort sind erforderlich.");const salt=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,"0")).join("");const row={id:id("U"),username,name,rank:text(d.rankId||d.rank)||null,password_salt:salt,password_hash:await sha256(salt+password),active:d.active!==false,approved:d.approved!==false,master:d.master===true,created_at:new Date().toISOString()};const r=await db(env,"users",{method:"POST",query:{select:"id,username,name,rank,active,approved,master"},body:row,prefer:"return=representation"});if(!r?.length)throw recordError("Die Datenbank hat die Speicherung nicht bestätigt. Bitte die Liste aktualisieren.",502);return r[0];}
  if(method==="systemUpdateUser"){
   const au=await authz(env,token,"system.users.manage",{fresh:true}),uid=text(args[1]),d=args[2]||{},patch={};
   if(!au.master&&d.master!==undefined&&d.master!==false)throw recordError("Nur Master dürfen die Master-Berechtigung ändern.",403);
@@ -1486,6 +1493,7 @@ function auditModule(method,args){
  const first=String(args?.[0]??"");
  if(["announcements","vacations","ifines","calendar","gangs","bonuses","logs"].includes(first) &&
     /ModuleItem/.test(method)) return first;
+ if(/Law(?:s|History|Version)?$/i.test(method))return "laws";
  if(/Regulation/i.test(method)) return "regulations";
  if(/Equipment/i.test(method)) return "armory";
  if(/Patrol|DispatchStaffing/i.test(method)) return "patrols";
@@ -1563,14 +1571,14 @@ export async function onRequest({request,env}){
     query:{select:"id,record_id,created_at,expires_at,revoked_at",token_hash:`eq.${await sha256(raw)}`,limit:"1"}
    });
    const share=shares?.[0];
-   if(!share||share.revoked_at||Date.parse(share.expires_at)<=Date.now())
+   if(!share||share.revoked_at||!Number.isFinite(Date.parse(share.expires_at))||Date.parse(share.expires_at)<=Date.now())
     throw Object.assign(new Error("Diese externe Aktenfreigabe ist ungültig oder abgelaufen."),{status:404});
    const records=await db(env,"fib_records",{
     query:{select:"id,case_number,type,title,subject,status,classification,summary,content,created_at,created_by_name,updated_at,updated_by_name",id:`eq.${share.record_id}`,limit:"1"}
    });
    const record=records?.[0];
    if(!record) throw Object.assign(new Error("Akte nicht gefunden."),{status:404});
-   const typeLabels={investigation:"Ermittlungsakte",report:"Bericht",ia:"IA-Akte",highcommand:"High Command Akte"};
+   const typeLabels={investigation:"Ermittlungsakte",report:"Bericht",doc:"IA-Akte",director:"High Command Akte",ia:"IA-Akte",highcommand:"High Command Akte"};
    const statusLabels={open:"Offen",in_progress:"In Bearbeitung",closed:"Abgeschlossen",archived:"Archiviert"};
    return json({
     success:true,
@@ -1603,7 +1611,7 @@ export async function onRequest({request,env}){
   if(url.pathname.startsWith("/api/legacy/")){if(request.method!=="POST")return bad("Methode nicht erlaubt.",405);const p=await readJson(request);const method=decodeURIComponent(url.pathname.slice("/api/legacy/".length));const callArgs=Array.isArray(p.args)?p.args:[];const result=await dispatch(method,callArgs,env,bearer(request,p));return json(result);}
   if(url.pathname==="/api/health") {
    if(request.method!=="GET")return bad("Methode nicht erlaubt.",405);
-   if(url.searchParams.get("deep")!=="1")return json({ok:true,service:"LSPD MDT API",version:"90.1"});
+   if(url.searchParams.get("deep")!=="1")return json({ok:true,service:"LSPD MDT API",version:"90.2.1"});
    await requireDiagnosticsMaster(env,bearer(request,{}));
    const report=await schemaDiagnostics(env,url.searchParams.get("offset")??0);
    return json({...report,scope:"batch",ok:report.failed.length===0},report.failed.length?503:200);

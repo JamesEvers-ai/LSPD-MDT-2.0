@@ -24,7 +24,7 @@ const specs=[
    ["fib_notification_reads","user_id,notification_id,read_at"],
    ["lspd_service_regulation_versions","regulation_id,version,title,category,content,status,updated_at,updated_by,updated_by_name"],
    ["fib_records","id,case_number,type,title,subject,status,classification,summary,content,created_at,created_by,created_by_name,updated_at,updated_by,updated_by_name,archived_at,archived_by,archived_by_name"],
-   ["fib_wanted","id,type,name,reason,status,created_at,updated_at"],
+   ["fib_wanted","id,type,name,alias,person_id,plate,vehicle_model,vehicle_color,reason,armed,danger_level,last_seen,wanted_since,captured_at,description,notes,status,created_by_user_id,created_by_name,updated_by_user_id,updated_by_name,created_at,updated_at,expires_on,image_url"],
    ["fib_record_shares","id,record_id,token_hash,expires_at,revoked_at"],
    ["fib_announcements","id,title,description,status,event_date,metadata,created_at,distribution,document_revision"],
    ["fib_vacations","id,title,description,status,event_date,metadata,created_at"],
@@ -39,7 +39,7 @@ const specs=[
    ["department_permissions","id,department,permission_id,created_at,created_by"],
    ["academy_documents","id,title,category,content,description,active,eligible_rank_ids,eligible_user_ids,file_path,file_name,file_size,created_by,created_by_name,created_at,updated_at"],
    ["academy_tests","id,title,category,description,active,passing_score,questions,eligible_rank_ids,eligible_user_ids,created_by,created_by_name,created_at,updated_at"],
-   ["lspd_academy_passes","id,user_id,user_name,fto_id,fto_name,title,steps,version,created_by,updated_at,active"],
+   ["lspd_academy_passes","id,user_id,user_name,fto_id,fto_name,title,steps,version,created_by,updated_at,active,template_id,rank_id"],
    ["lspd_ai_daily_usage","usage_day,bucket,calls"],
    ["academy_attempts","id,test_id,user_id,user_name,score,passed,answers,submitted_at"],
    ["fib_bonus_payouts","id,employee_id,employee_name,rank_id,rank_name,rank_level,event_count,towing_count,drugs_count,entry_control_count,total_amount,status,evidence,description,activity_date,submitted_at"],
@@ -51,7 +51,10 @@ const specs=[
    ["patrol_duty_settings","id,ten_codes,locations,activities,vehicles,ten_code_colors,status_colors"],
    ["patrol_ten_code_settings","id,codes"],
    ["fib_dispatch_briefings","id,title,description,status,metadata,created_by_name,updated_at"],
-   ["lspd_dispatch_staffing","id,version,dispatch,negotiation_1,negotiation_2,tactical_lead,pursuit_lead,incident_lead,updated_at,updated_by"]
+   ["lspd_dispatch_staffing","id,version,dispatch,negotiation_1,negotiation_2,tactical_lead,pursuit_lead,incident_lead,updated_at,updated_by"],
+   ["lspd_academy_pass_templates","id,rank_id,title,steps,version,active,created_by,updated_at"],
+   ["lspd_laws","id,title,category,reference,content,source_url,effective_on,status,version,updated_by,updated_by_name,updated_at"],
+   ["lspd_law_versions","law_id,version,title,category,reference,content,source_url,effective_on,status,updated_by,updated_by_name,updated_at"]
   ];
 export async function schemaDiagnostics(env, rawOffset=0){
   const offset = typeof rawOffset === "number" || (typeof rawOffset === "string" && /^\d+$/.test(rawOffset)) ? Number(rawOffset) : NaN;
@@ -76,7 +79,7 @@ export async function schemaDiagnostics(env, rawOffset=0){
     })));
   }
   const next=offset+batch.length;
-  return {success:true,version:"90.1",checkedAt:new Date().toISOString(),offset,total:specs.length,
+  return {success:true,version:"90.2.1",checkedAt:new Date().toISOString(),offset,total:specs.length,
     nextOffset:next<specs.length?next:null,checks,failed:checks.filter(x=>!x.ok),
     googleSheets:{configured:Boolean(String(env.GOOGLE_SHEETS_API_URL||"").trim())}};
 }
