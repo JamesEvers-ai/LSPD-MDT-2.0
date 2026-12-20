@@ -1,6 +1,6 @@
 /* One shared light LSPD dropdown style, including body-level portal menus. */
 .fib-ui-select{position:relative;width:100%;min-width:0;max-width:100%;color:var(--l89-fg-d9e3ed,#243b53);font:inherit;}
-.fib-ui-select>select.fib-ui-native-select{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;margin:0!important;opacity:0!important;pointer-events:none!important;clip-path:inset(50%);overflow:hidden;}
+.fib-ui-select>select.fib-ui-native-select{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;padding:0!important;margin:0!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important;clip-path:inset(50%);overflow:hidden;}
 html body .fib-ui-select .fib-ui-select-trigger{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-width:0;min-height:38px;height:auto;padding:8px 11px;border:1px solid var(--l89-line-445463,#c5d3e1);border-radius:8px;background:var(--l89-bg-141a22,#fff);color:var(--l89-fg-d7e3ee,#203b56);font:500 14px/1.35 Inter,"Segoe UI",system-ui,sans-serif;text-align:left;letter-spacing:normal;text-transform:none;cursor:pointer;box-shadow:none;}
 html body .fib-ui-select .fib-ui-select-trigger:hover,html body .fib-ui-select.open .fib-ui-select-trigger{background:var(--l89-bg-141b23,#f5f9fd);border-color:#789dbc;}
 html body .fib-ui-select .fib-ui-select-trigger:focus-visible{outline:2px solid #3276b0!important;outline-offset:2px;}
@@ -49,4 +49,14 @@ html body :is(#pageContainer,#fibGlobalModalOverlay,#profileModal) .fib-ui-selec
 html body :is(#pageContainer,#fibGlobalModalOverlay,#profileModal) .fib-ui-select > button.fib-ui-select-trigger[role="combobox"]:enabled:hover,
 html body :is(#pageContainer,#fibGlobalModalOverlay,#profileModal) .fib-ui-select.open > button.fib-ui-select-trigger[role="combobox"] {background:var(--l89-bg-141b23,#f5f9fd)!important;border-color:#789dbc!important;}
 html body :is(#pageContainer,#fibGlobalModalOverlay,#profileModal) .fib-ui-select > button.fib-ui-select-trigger[role="combobox"]:disabled {background:var(--l89-bg-181e24,#eef2f6)!important;color:var(--l89-fg-b6c2ce,#67798b)!important;cursor:not-allowed!important;opacity:.8;}
-html body :is(#pageContainer,#fibGlobalModalOverlay,#profileModal) .fib-ui-select > select.fib-ui-native-select {position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;min-width:0!important;padding:0!important;margin:0!important;opacity:0!important;pointer-events:none!important;clip-path:inset(50%);}
+html body :is(#pageContainer,#fibGlobalModalOverlay,#profileModal) .fib-ui-select > select.fib-ui-native-select {position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;min-width:0!important;padding:0!important;margin:0!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important;clip-path:inset(50%);}
+
+/* V90.3.1: native select is only the form value; all interaction belongs to the combobox. */
+html body .fib-ui-select > select.fib-ui-native-select[inert] {
+ position:absolute!important;inset:0 auto auto 0!important;width:1px!important;height:1px!important;
+ max-width:1px!important;max-height:1px!important;visibility:hidden!important;opacity:0!important;
+ pointer-events:none!important;clip-path:inset(50%)!important;
+}
+html body .fib-ui-select > button.fib-ui-select-trigger[aria-invalid="true"] {
+ outline:2px solid #c24141!important;outline-offset:1px;
+}
