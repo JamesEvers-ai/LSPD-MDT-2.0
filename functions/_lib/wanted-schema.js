@@ -1,6 +1,6 @@
 import {db} from "./supabase.js";
 
-// v90.2.1: write only the confirmed production schema. Never retry a mutation.
+// v90.3.1: write only the confirmed production schema. Never retry a mutation.
 function schemaError(message) {
   return Object.assign(new Error(message+" Bitte einen Master informieren (BOLO_SCHEMA_MISMATCH)."),{status:409,code:"BOLO_SCHEMA_MISMATCH"});
 }

@@ -46,7 +46,7 @@ const specs=[
    ["fib_org_account","id,balance,updated_at,updated_by"],
    ["fib_accounting_entries","id,entry_type,amount,purpose,description,reference_type,reference_id,created_by,created_by_name,created_at"]
    , ["fib_vehicle_catalog","id,name,vehicle_class,image_url,description,active,updated_at"],
-   ["fib_uniform_catalog","id,name,uniform_class,description,image_url,organization_units,active,updated_at"],
+   ["fib_uniform_catalog","id,name,uniform_class,description,image_url,organization_units,gender,active,updated_at"],
    ["fib_uniform_organization_rules","id,organization_unit,regular_class,supplementary_classes,source_note"],
    ["patrol_duty_settings","id,ten_codes,locations,activities,vehicles,ten_code_colors,status_colors"],
    ["patrol_ten_code_settings","id,codes"],
@@ -79,7 +79,7 @@ export async function schemaDiagnostics(env, rawOffset=0){
     })));
   }
   const next=offset+batch.length;
-  return {success:true,version:"90.2.1",checkedAt:new Date().toISOString(),offset,total:specs.length,
+  return {success:true,version:"90.3.1",checkedAt:new Date().toISOString(),offset,total:specs.length,
     nextOffset:next<specs.length?next:null,checks,failed:checks.filter(x=>!x.ok),
     googleSheets:{configured:Boolean(String(env.GOOGLE_SHEETS_API_URL||"").trim())}};
 }

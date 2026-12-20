@@ -307,13 +307,27 @@ async function equipmentDispatch(method,args,env,token){
 async function uniformDispatch(method,args,env,token){
   const supported=["getUniformCatalog","saveUniformCatalogItem","deleteUniformCatalogItem"];
   if(!supported.includes(method)) return undefined;
+  const columns="id,name,uniform_class,description,image_url,organization_units,gender,active,created_at,updated_at";
+  const uniformDb=async options=>{
+    try{return await db(env,"fib_uniform_catalog",options);}
+    catch(e){if(["42703","PGRST204"].includes(e?.code)&&/\bgender\b/i.test(e.message||""))throw recordError("Die Varianten der Dienstkleidung benötigen die Datenbankmigration migration_uniform_gender_v90_3_1.sql. Bitte einen Master informieren.",409);throw e;}
+  };
+  const loadUniformItems=async()=>{
+    const rows=[];
+    for(let offset=0;offset<10000;offset+=500){
+      const page=await uniformDb({query:{select:columns,active:"eq.true",order:"uniform_class.asc,name.asc,id.asc",limit:"500",offset:String(offset)}});
+      if(!Array.isArray(page))throw recordError("Der Uniformkatalog konnte nicht vollständig geladen werden.",502);
+      rows.push(...page);if(page.length<500)return rows;
+    }
+    throw recordError("Zu viele Uniformteile für die vollständige Übersicht. Bitte einen Master informieren.",503);
+  };
   if(method==="getUniformCatalog"){
     const au=await authz(env,token,"uniforms.view");
     const [personnelRows,ranks,rules,items]=await Promise.all([
       db(env,"personnel",{query:{select:"user_id,department,unit,primary_division,call_sign,service_number",user_id:`eq.${au.user.id}`,limit:"1"}}),
       rankRows(env),
       db(env,"fib_uniform_organization_rules",{query:{select:"id,organization_unit,regular_class,supplementary_classes,source_note",order:"organization_unit.asc",limit:"100"}}),
-      db(env,"fib_uniform_catalog",{query:{select:"id,name,uniform_class,description,image_url,organization_units,active,created_at,updated_at",active:"eq.true",order:"uniform_class.asc,name.asc",limit:"500"}})
+      loadUniformItems()
     ]);
     const person=personnelRows?.[0]||{};
     const rank=ranks?.find(r=>String(r.id)===String(au.user.rank))||ranks?.find(r=>String(r.name)===String(au.user.rank));
@@ -397,7 +411,7 @@ async function uniformDispatch(method,args,env,token){
     };
   }
   if(method==="saveUniformCatalogItem"){
-    const au=await authz(env,token);
+    const au=await authz(env,token,undefined,{fresh:true});
     if(au.master!==true)throw Object.assign(new Error("Nur ein Master darf Dienstkleidung anlegen oder bearbeiten."),{status:403});
     const d=args[0]||{},name=text(d.name),uniformClass=text(d.uniformClass||d.uniform_class),imageUrl=text(d.imageUrl||d.image_url),description=text(d.description);
     if(!name)throw new Error("Bitte eine Bezeichnung angeben.");
@@ -407,9 +421,14 @@ async function uniformDispatch(method,args,env,token){
     const itemId=text(d.id);
     const organizationUnits=Array.isArray(d.organizationUnits)?[...new Set(d.organizationUnits.map(text).filter(Boolean))]:[];
     row.organization_units=organizationUnits;
+    // Legacy clients that do not send a variant must not reset an existing assignment.
+    if(Object.hasOwn(d,"gender")){
+      if(d.gender!==null&&!["male","female","unisex"].includes(d.gender))throw recordError("Bitte eine gültige Kleidungsvariante auswählen.",400);
+      row.gender=d.gender;
+    }
     const saved=itemId
-      ? (await db(env,"fib_uniform_catalog",{method:"PATCH",query:{id:`eq.${itemId}`,select:"id,name,uniform_class,description,image_url,organization_units,active,created_at,updated_at"},body:row,prefer:"return=representation"}))?.[0]
-      : (await db(env,"fib_uniform_catalog",{method:"POST",query:{select:"id,name,uniform_class,description,image_url,organization_units,active,created_at,updated_at"},body:{...row,id:id("UNI"),created_at:new Date().toISOString()},prefer:"return=representation"}))?.[0];
+      ? (await uniformDb({method:"PATCH",query:{id:`eq.${itemId}`,select:columns},body:row,prefer:"return=representation"}))?.[0]
+      : (await uniformDb({method:"POST",query:{select:columns},body:{...row,id:id("UNI"),created_at:new Date().toISOString()},prefer:"return=representation"}))?.[0];
     if(!saved)throw recordError("Die Datenbank hat die Speicherung nicht bestätigt. Bitte die Liste aktualisieren.",itemId?404:502);
     return {success:true,item:saved};
   }
@@ -571,6 +590,7 @@ async function moduleDispatch(method,args,env,token){
  const cfg=Object.hasOwn(MODULES,moduleKey)?MODULES[moduleKey]:null; if(!cfg)throw Object.assign(new Error("Unbekanntes MDT-Modul."),{status:400});
  if(moduleKey==="vacations")throw recordError("Bitte die Urlaubsantragsfunktionen verwenden.",403);
  const auth=await authz(env,token,moduleKey==="calendar"&&action==="list"?undefined:cfg.view);
+ if(moduleKey==="ifines"&&action!=="list")throw recordError("Interne Sanktionen dürfen nur über die Sanktionsverwaltung geändert werden.",403);
  const briefing=moduleKey==="dispatchbriefing";
  const itemColumns="id,title,description,status,"+(briefing?"":"event_date,")+"metadata,created_by,created_by_name,created_at,updated_at"+(moduleKey==="announcements"?","+distributionColumns:"");
  if(moduleKey==="gangs"&&!auth.master&&!auth.departmentPermissions.includes(cfg.view))throw recordError("Keine Abteilungsfreigabe für Gang-Beweise.",403);
@@ -622,7 +642,7 @@ async function moduleDispatch(method,args,env,token){
  const saved=await db(env,cfg.table,{method:"PATCH",query:updateQuery,body:patch,prefer:"return=representation"});if(moduleKey==="gangs"&&!saved?.length)throw recordError("Diese Beweisakte wurde zwischenzeitlich geändert oder gelöscht. Bitte aktualisieren.",409);if(briefing&&!saved?.length)throw recordError("Leitstelleninformation nicht mehr vorhanden. Bitte aktualisieren.",409);return normalizeModuleRow(saved?.[0]||{id:itemId,...patch});
 }
 async function internalFineDispatch(method,args,env,token){
- if(!["getInternalSanctionsOverview","getInternalFineCatalog","saveInternalFineCatalogItem","deleteInternalFineCatalogItem","getInternalFinePersonnel","createInternalFineCase","getInternalFineCases"].includes(method))return undefined;
+ if(!["getInternalSanctionsOverview","getInternalFineCatalog","saveInternalFineCatalogItem","deleteInternalFineCatalogItem","getInternalFinePersonnel","createInternalFineCase","getInternalFineCases","completeInternalFineCase"].includes(method))return undefined;
  const view=()=>authz(env,token,"ifines.view");
  const sanctionTypes=["fine","hq_rounds","fort_rounds","human_labs","suspension","termination"];
  const sanctionLabel=type=>({fine:"Geldstrafe",hq_rounds:"HQ-Runden",fort_rounds:"Fort-Runden",human_labs:"Human Labs",suspension:"Suspendierung",termination:"Kündigung"}[type]||"Sanktion");
@@ -649,10 +669,35 @@ async function internalFineDispatch(method,args,env,token){
   const ranksByName=new Map((ranks||[]).map(r=>[String(r.name),r]));
   return (users||[]).map(u=>{const p=peopleByUserId.get(String(u.id))||{};const r=ranksById.get(String(u.rank))||ranksByName.get(String(u.rank));return {id:u.id,name:u.name,rank:r?.name||u.rank||"Kein Rang",serviceNumber:p.service_number||"",callSign:p.call_sign||"",department:p.department||"",unit:p.unit||"",personnelStatus:p.personnel_status||""};});
  }
+ const caseColumns="id,title,description,status,event_date,metadata,created_by,created_by_name,created_at,updated_at";
+ const canComplete=(au,row)=>effectivePermission(au,"ifines.manage")&&row.status==="active"&&!row.metadata?.completed_at&&!!row.metadata?.personnel_id&&(au.master===true||String(row.metadata.personnel_id)!==String(au.user.id));
  if(method==="getInternalFineCases"){
-  await view();
-  const rows=await db(env,"fib_internal_fines",{query:{select:"id,title,description,status,event_date,metadata,created_by,created_by_name,created_at,updated_at",order:"created_at.desc",limit:"300"}});
-  return (rows||[]).filter(r=>r.metadata?.record_type==="internal_fine_case").map(normalizeModuleRow);
+  const au=await view(),rows=[];
+  // Stable pagination means older outstanding cases remain visible after new cases are issued.
+  for(let offset=0;;offset+=500){
+   const batch=await db(env,"fib_internal_fines",{query:{select:caseColumns,"metadata->>record_type":"eq.internal_fine_case",order:"created_at.desc,id.desc",limit:"500",offset:String(offset)}});
+   rows.push(...(batch||[]));if(!batch||batch.length<500)break;
+   if(offset>=9500)throw recordError("Zu viele Festsetzungen für eine vollständige Übersicht. Bitte einen Master informieren.",503);
+  }
+  return rows.filter(r=>r.metadata?.record_type==="internal_fine_case").map(r=>({...normalizeModuleRow(r),canComplete:canComplete(au,r)}));
+ }
+ if(method==="completeInternalFineCase"){
+  const au=await authz(env,token,"ifines.manage",{fresh:true});
+  if(!effectivePermission(au,"ifines.view"))throw recordError("Keine Leseberechtigung für interne Sanktionen.",403);
+  const d=args[1]||{},caseId=text(d.id),note=text(d.note);
+  if(!caseId)throw recordError("Sanktions-ID fehlt.",400);
+  if(note.length>500)throw recordError("Der Ableistungsvermerk darf höchstens 500 Zeichen enthalten.",400);
+  const found=await db(env,"fib_internal_fines",{query:{select:caseColumns,id:`eq.${caseId}`,"metadata->>record_type":"eq.internal_fine_case",limit:"1"}}),row=found?.[0];
+  if(!row||row.metadata?.record_type!=="internal_fine_case")throw recordError("Sanktion nicht gefunden.",404);
+  if(row.metadata.completed_at||row.status!=="active")throw recordError("Diese Sanktion ist bereits abgeleistet oder nicht mehr offen.",409);
+  if(!canComplete(au,row))throw recordError("Du darfst diese Sanktion nicht als abgeleistet bestätigen (keine eigene Sanktion ohne Master-Berechtigung).",403);
+  const now=new Date().toISOString(),metadata={...row.metadata,completed_at:now,completed_by_user_id:au.user.id,completed_by_name:au.user.name,completion_note:note};
+  // Keep the existing database status constraint intact; save completion and evidence atomically.
+  const query={id:`eq.${caseId}`,select:caseColumns,"metadata->>record_type":"eq.internal_fine_case","metadata->>completed_at":"is.null",status:"eq.active",...(row.updated_at?{updated_at:`eq.${row.updated_at}`}:{})};
+  const saved=await db(env,"fib_internal_fines",{method:"PATCH",query,body:{metadata,updated_at:now},prefer:"return=representation"});
+  if(!saved?.length||!saved[0]?.metadata?.completed_at)throw recordError("Die Sanktion wurde zwischenzeitlich geändert oder die Speicherung nicht bestätigt. Bitte aktualisieren.",409);
+  await writePersonnelHistory(env,au,row.metadata.personnel_id,"sanction_completed",`Interne Sanktion „${row.metadata.fine_title||row.title}“ (${caseId}) als abgeleistet bestätigt.${note?" Vermerk: "+note:""}`);
+  return {...normalizeModuleRow(saved[0]),canComplete:false};
  }
  if(method==="saveInternalFineCatalogItem"){
   const au=await authz(env,token),d=args[1]||{},itemType=text(d.itemType||d.item_type);
@@ -719,7 +764,7 @@ async function persistRecord(env,options){
  try{return await db(env,"fib_records",options);}
  catch(error){
   if(error?.code==="23514"&&/\bfib_records_(?:security|type)_check\b/.test(String(error.message))){
-   throw Object.assign(new Error("Die Akte wurde nicht gespeichert: Die Datenbank-Sicherheitsregel passt nicht zur Aktenart. Bitte einen Master informieren (v90.2.1, RECORD_SECURITY_SCHEMA_MISMATCH). Deine Eingaben können nach der Korrektur erneut gespeichert werden."),{status:409,code:"RECORD_SECURITY_SCHEMA_MISMATCH"});
+   throw Object.assign(new Error("Die Akte wurde nicht gespeichert: Die Datenbank-Sicherheitsregel passt nicht zur Aktenart. Bitte einen Master informieren (v90.3.1, RECORD_SECURITY_SCHEMA_MISMATCH). Deine Eingaben können nach der Korrektur erneut gespeichert werden."),{status:409,code:"RECORD_SECURITY_SCHEMA_MISMATCH"});
   }
   throw error;
  }
@@ -976,14 +1021,14 @@ async function dispatchCore(method,args,env,token){
   const [tt,nn,hh,tx,ss]=await Promise.all([
    want("trainings")?db(env,"personnel_trainings",{query:{select:"*",user_id:`eq.${uid}`,order:"created_at.desc"}}):[],
    want("notes")?db(env,"personnel_notes",{query:{select:"id,user_id,type,title,content,created_by,created_by_name,created_at",user_id:`eq.${uid}`,order:"created_at.desc"}}):[],
-   want("history")?db(env,"personnel_history",{query:{select:"id,user_id,action,detail,actor_id,actor_name,created_at",user_id:`eq.${uid}`,order:"created_at.desc",limit:"300",...(!canViewSanctions?{action:"neq.sanction_issued"}:{})}}):[],
+   want("history")?db(env,"personnel_history",{query:{select:"id,user_id,action,detail,actor_id,actor_name,created_at",user_id:`eq.${uid}`,order:"created_at.desc",limit:"300",...(!canViewSanctions?{action:"not.in.(sanction_issued,sanction_completed)"}:{})}}):[],
    want("history")?db(env,"personnel_terminations",{query:{select:"id,user_id,document_number,payload,created_by_name,created_at",user_id:`eq.${uid}`,order:"created_at.desc",limit:"100"}}):[],
    want("sanctions")&&canViewSanctions?db(env,"fib_internal_fines",{query:{select:"id,title,description,status,event_date,metadata,created_at","metadata->>personnel_id":`eq.${uid}`,"metadata->>record_type":"eq.internal_fine_case",order:"created_at.desc",limit:"300"}}):[]
   ]);
   if(want("trainings"))result.trainings=(tt||[]).map(normalizeTrainingRow);
   if(want("notes"))result.notes=(nn||[]).map(normalizePersonnelNoteRow);
   if(want("sanctions"))result.sanctions=(ss||[]).filter(r=>r.metadata?.record_type==="internal_fine_case").map(normalizeModuleRow);
-  if(want("history")){result.history=(hh||[]).filter(row=>canViewSanctions||row.action!=="sanction_issued");result.terminations=(tx||[]).map(r=>({id:r.id,userId:r.user_id,documentNumber:r.document_number,publicToken:r.payload?.publicToken||"",payload:r.payload||{},createdByName:r.created_by_name||"System",createdAt:r.created_at||""}));}
+  if(want("history")){result.history=(hh||[]).filter(row=>canViewSanctions||!["sanction_issued","sanction_completed"].includes(row.action));result.terminations=(tx||[]).map(r=>({id:r.id,userId:r.user_id,documentNumber:r.document_number,publicToken:r.payload?.publicToken||"",payload:r.payload||{},createdByName:r.created_by_name||"System",createdAt:r.created_at||""}));}
   return result;
  }
  if(method==="getPersonnelHistory"){
@@ -993,10 +1038,10 @@ async function dispatchCore(method,args,env,token){
    const [users,ranks]=await Promise.all([db(env,"users",{query:{select:"id,rank",id:`eq.${uid}`,limit:"1"}}),rankRows(env)]);
    const lookup=value=>ranks.find(r=>String(r.id)===String(value)||String(r.name)===String(value));
    const viewer=lookup(au.user.rank),target=lookup(users?.[0]?.rank);
-   if(!(viewer&&target&&Number(target.level)<Number(viewer.level)))query.action="neq.sanction_issued";
+   if(!(viewer&&target&&Number(target.level)<Number(viewer.level)))query.action="not.in.(sanction_issued,sanction_completed)";
   }
   const rows=await db(env,"personnel_history",{query});
-  return (rows||[]).filter(r=>!query.action||r.action!=="sanction_issued");
+  return (rows||[]).filter(r=>!query.action||!["sanction_issued","sanction_completed"].includes(r.action));
  }
  if(method==="savePersonnelDepartment"){
   const au=await authz(env,token,"officers.edit"),uid=text(args[1]),department=text(args[2]);
@@ -1512,7 +1557,7 @@ function auditModule(method,args){
 }
 function auditAction(method){
  if(/^(create|add|systemCreate)/i.test(method)) return "create";
- if(/^(update|save|systemUpdate|set)/i.test(method)) return "update";
+ if(/^(update|save|systemUpdate|set|complete)/i.test(method)) return "update";
  if(/^(delete|remove|systemDeactivate)/i.test(method)) return "delete";
  if(/^approve/i.test(method)) return "approve";
  if(/^reject/i.test(method)) return "reject";
@@ -1611,7 +1656,7 @@ export async function onRequest({request,env}){
   if(url.pathname.startsWith("/api/legacy/")){if(request.method!=="POST")return bad("Methode nicht erlaubt.",405);const p=await readJson(request);const method=decodeURIComponent(url.pathname.slice("/api/legacy/".length));const callArgs=Array.isArray(p.args)?p.args:[];const result=await dispatch(method,callArgs,env,bearer(request,p));return json(result);}
   if(url.pathname==="/api/health") {
    if(request.method!=="GET")return bad("Methode nicht erlaubt.",405);
-   if(url.searchParams.get("deep")!=="1")return json({ok:true,service:"LSPD MDT API",version:"90.2.1"});
+   if(url.searchParams.get("deep")!=="1")return json({ok:true,service:"LSPD MDT API",version:"90.3.1"});
    await requireDiagnosticsMaster(env,bearer(request,{}));
    const report=await schemaDiagnostics(env,url.searchParams.get("offset")??0);
    return json({...report,scope:"batch",ok:report.failed.length===0},report.failed.length?503:200);
