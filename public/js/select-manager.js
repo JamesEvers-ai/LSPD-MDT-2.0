@@ -34,6 +34,9 @@
     if (s.wrapper.hidden !== hidden) s.wrapper.hidden = hidden;
     const required = String(select.required);
     if (trigger.getAttribute('aria-required') !== required) trigger.setAttribute('aria-required', required);
+    if (trigger.getAttribute('aria-invalid') === 'true' && (!select.willValidate || select.validity?.valid)) {
+      trigger.removeAttribute('aria-invalid');
+    }
     if (current === s) {
       if (isDisabled||hidden) close();
       else {
@@ -171,6 +174,34 @@
       const index=s.enabled.find(i=>labelFor(s.select.options[i]).toLocaleLowerCase('de').startsWith(s.search));if(index!==undefined)active(s,index);
     }
   }
+  // A label can activate its associated native select even when pointer
+  // events on that select are disabled. Route that activation to the custom
+  // combobox, for both <label for=...> and labels wrapping the control.
+  function activateCustom(s) {
+    if (!visible(s) || s.wrapper.hidden) return;
+    s.trigger.focus({preventScroll:true});
+    if (current !== s) open(s);
+  }
+  function routeNativeActivation(e) {
+    const target = e.target;
+    const native = states.get(target);
+    if (native) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.type === 'click') activateCustom(native);
+      return;
+    }
+    if (e.type !== 'click') return;
+    const fieldLabel = target.closest?.('label');
+    const s = fieldLabel && states.get(fieldLabel.control);
+    if (!s) return;
+    // Do not steal clicks from buttons, links or unrelated controls
+    // inside a label. The custom trigger handles its own click.
+    const interactive = target.closest?.('button,a,input,select,textarea,summary,[contenteditable="true"]');
+    if (interactive && fieldLabel.contains(interactive)) return;
+    e.preventDefault(); // suppress HTML label forwarding to the native picker
+    activateCustom(s);
+  }
   function enhance(select) {
     if(states.has(select)){queueSync(states.get(select));return;}
     if(select.multiple||select.size>1||select.matches('[data-fib-select-native-only], [aria-hidden="true"]')||!select.parentElement)return;
@@ -185,6 +216,12 @@
     else if(select.getAttribute('aria-label'))trigger.setAttribute('aria-label',select.getAttribute('aria-label'));
     else if(associated.length){const ids=associated.map((l,i)=>{if(!l.id)l.id=menu.id+'-field-'+i;return l.id;});trigger.setAttribute('aria-labelledby',ids.join(' ')+' '+label.id);}
     trigger.tabIndex=select.tabIndex;select.tabIndex=-1;select.setAttribute('aria-hidden','true');
+    // Keep select as a successful form control (value, name, validation,
+    // input/change events) but remove all native user interaction paths.
+    select.setAttribute('inert','');
+    if (!Object.hasOwn(select,'focus')) Object.defineProperty(select,'focus',{
+      configurable:true,writable:true,value(options){trigger.focus(options);}
+    });
     trigger.innerHTML='<span class="fib-ui-select-chevron" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16" fill="none"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
     trigger.prepend(label);wrapper.append(trigger);
     const s={select,wrapper,trigger,label,menu,items:new Map(),enabled:[]};states.set(select,s);
@@ -193,17 +230,29 @@
       const d=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,prop);
       if(d?.get&&d?.set&&!Object.hasOwn(select,prop))Object.defineProperty(select,prop,{configurable:true,get(){return d.get.call(this);},set(value){d.set.call(this,value);queueSync(s);}});
     }
-    trigger.addEventListener('click',e=>{e.stopPropagation();current===s?close():open(s);});trigger.addEventListener('keydown',e=>key(s,e));
+    trigger.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();current===s?close():open(s);});trigger.addEventListener('keydown',e=>key(s,e));
     menu.addEventListener('pointerdown',e=>{if(e.target.closest('[data-index]'))e.preventDefault();});
     menu.addEventListener('click',e=>{e.stopPropagation();const node=e.target.closest('[data-index]');if(node)choose(s,Number(node.dataset.index));});
     menu.addEventListener('wheel',e=>e.stopPropagation(),{passive:true});
     select.addEventListener('change',()=>queueSync(s));select.addEventListener('input',()=>queueSync(s));
     select.addEventListener('focus',()=>trigger.focus({preventScroll:true}));
-    select.addEventListener('invalid',()=>trigger.focus());
+    select.addEventListener('invalid',e=>{
+      // The hidden native field still blocks submission; present the
+      // validation error on the visible control instead of focusing it.
+      e.preventDefault();
+      const first=trigger.getAttribute('aria-invalid')!=='true';
+      trigger.setAttribute('aria-invalid','true');
+      if (!s.wrapper.hidden && trigger.isConnected && !trigger.disabled && trigger.getClientRects().length) {
+        trigger.focus();
+        if (first) window.FIB_MDT_NOTIFICATIONS?.error?.('Auswahl erforderlich',select.validationMessage||'Bitte eine gültige Option auswählen.');
+      }
+    });
     new MutationObserver(()=>queueSync(s)).observe(select,{childList:true,subtree:true,attributes:true,characterData:true});
     sync(s);
   }
   function scan(root){if(root instanceof HTMLSelectElement)enhance(root);else root.querySelectorAll?.('select').forEach(enhance);}
+  // Capture before the browser runs label/native select default actions.
+  ['pointerdown','mousedown','click'].forEach(type=>document.addEventListener(type,routeNativeActivation,true));
   document.addEventListener('pointerdown',e=>{if(current&&!current.wrapper.contains(e.target)&&!current.menu.contains(e.target))close();},true);
   document.addEventListener('keydown',e=>{if(current&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close(true);}},true);
   document.addEventListener('focusin',e=>{if(current&&!current.wrapper.contains(e.target)&&!current.menu.contains(e.target))close();});
