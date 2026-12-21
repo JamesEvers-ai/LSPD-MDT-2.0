@@ -321,13 +321,22 @@ async function uniformDispatch(method,args,env,token){
     }
     throw recordError("Zu viele Uniformteile für die vollständige Übersicht. Bitte einen Master informieren.",503);
   };
+  // Canonical hierarchy is always included, even on older databases without
+  // the optional registry. Additional active registry entries are selectable.
+  const loadOrganizationOptions=async()=>{
+    try{
+      const rows=await allRows(env,"fib_uniform_organization_registry",{select:"organization_unit,active,sort_order",active:"eq.true",order:"sort_order.asc,organization_unit.asc"});
+      return [...new Set([...organizations,...rows.map(r=>text(r.organization_unit)).filter(Boolean)])];
+    }catch(e){if(["42P01","PGRST205"].includes(e?.code))return [...organizations];throw e;}
+  };
   if(method==="getUniformCatalog"){
     const au=await authz(env,token,"uniforms.view");
-    const [personnelRows,ranks,rules,items]=await Promise.all([
+    const [personnelRows,ranks,rules,items,organizationOptions]=await Promise.all([
       db(env,"personnel",{query:{select:"user_id,department,unit,primary_division,call_sign,service_number",user_id:`eq.${au.user.id}`,limit:"1"}}),
       rankRows(env),
       db(env,"fib_uniform_organization_rules",{query:{select:"id,organization_unit,regular_class,supplementary_classes,source_note",order:"organization_unit.asc",limit:"100"}}),
-      loadUniformItems()
+      loadUniformItems(),
+      au.master?loadOrganizationOptions():Promise.resolve([])
     ]);
     const person=personnelRows?.[0]||{};
     const rank=ranks?.find(r=>String(r.id)===String(au.user.rank))||ranks?.find(r=>String(r.name)===String(au.user.rank));
@@ -406,7 +415,7 @@ async function uniformDispatch(method,args,env,token){
       personalItemIds:personalItems.map(x=>x.id),
       leadershipCatalogs,
       rules:au.master?(rules||[]):(rule?[rule]:[]),
-      organizations:au.master?organizations:[],
+      organizations:organizationOptions,
       canManage:au.master===true
     };
   }
@@ -419,8 +428,16 @@ async function uniformDispatch(method,args,env,token){
     if(imageUrl&&!/^https:\/\//i.test(imageUrl))throw new Error("Der Bildlink muss eine HTTPS-Adresse sein.");
     const row={name,uniform_class:uniformClass,description:description||null,image_url:imageUrl||null,active:d.active!==false,updated_at:new Date().toISOString(),created_by:au.user.id,created_by_name:au.user.name};
     const itemId=text(d.id);
-    const organizationUnits=Array.isArray(d.organizationUnits)?[...new Set(d.organizationUnits.map(text).filter(Boolean))]:[];
-    row.organization_units=organizationUnits;
+    // An omitted scope on an older update is not a request to grant access to all.
+    const hasScope=Object.hasOwn(d,"organizationUnits");
+    if(hasScope&&(!Array.isArray(d.organizationUnits)||d.organizationUnits.some(v=>typeof v!=="string"||!text(v))))throw recordError("Bitte gültige Organisationseinheiten auswählen.",400);
+    const organizationUnits=hasScope?[...new Set(d.organizationUnits.map(text))]:[];
+    if(Object.hasOwn(d,"scopeMode")){
+      if(!["all","selected"].includes(d.scopeMode)||!hasScope)throw recordError("Bitte die Gültigkeit der Dienstkleidung auswählen.",400);
+      if(d.scopeMode==="selected"&&!organizationUnits.length)throw recordError("Mindestens eine Organisationseinheit auswählen oder ausdrücklich für alle freigeben.",400);
+      if(d.scopeMode==="all"&&organizationUnits.length)throw recordError("Die Gültigkeit für alle Organisationseinheiten darf keine Einzelauswahl enthalten.",400);
+    }
+    if(hasScope||!itemId)row.organization_units=organizationUnits;
     // Legacy clients that do not send a variant must not reset an existing assignment.
     if(Object.hasOwn(d,"gender")){
       if(d.gender!==null&&!["male","female","unisex"].includes(d.gender))throw recordError("Bitte eine gültige Kleidungsvariante auswählen.",400);
@@ -764,7 +781,7 @@ async function persistRecord(env,options){
  try{return await db(env,"fib_records",options);}
  catch(error){
   if(error?.code==="23514"&&/\bfib_records_(?:security|type)_check\b/.test(String(error.message))){
-   throw Object.assign(new Error("Die Akte wurde nicht gespeichert: Die Datenbank-Sicherheitsregel passt nicht zur Aktenart. Bitte einen Master informieren (v90.3.1, RECORD_SECURITY_SCHEMA_MISMATCH). Deine Eingaben können nach der Korrektur erneut gespeichert werden."),{status:409,code:"RECORD_SECURITY_SCHEMA_MISMATCH"});
+   throw Object.assign(new Error("Die Akte wurde nicht gespeichert: Die Datenbank-Sicherheitsregel passt nicht zur Aktenart. Bitte einen Master informieren (v90.3.2, RECORD_SECURITY_SCHEMA_MISMATCH). Deine Eingaben können nach der Korrektur erneut gespeichert werden."),{status:409,code:"RECORD_SECURITY_SCHEMA_MISMATCH"});
   }
   throw error;
  }
@@ -1656,7 +1673,7 @@ export async function onRequest({request,env}){
   if(url.pathname.startsWith("/api/legacy/")){if(request.method!=="POST")return bad("Methode nicht erlaubt.",405);const p=await readJson(request);const method=decodeURIComponent(url.pathname.slice("/api/legacy/".length));const callArgs=Array.isArray(p.args)?p.args:[];const result=await dispatch(method,callArgs,env,bearer(request,p));return json(result);}
   if(url.pathname==="/api/health") {
    if(request.method!=="GET")return bad("Methode nicht erlaubt.",405);
-   if(url.searchParams.get("deep")!=="1")return json({ok:true,service:"LSPD MDT API",version:"90.3.1"});
+   if(url.searchParams.get("deep")!=="1")return json({ok:true,service:"LSPD MDT API",version:"90.3.2"});
    await requireDiagnosticsMaster(env,bearer(request,{}));
    const report=await schemaDiagnostics(env,url.searchParams.get("offset")??0);
    return json({...report,scope:"batch",ok:report.failed.length===0},report.failed.length?503:200);

@@ -79,7 +79,7 @@ export async function schemaDiagnostics(env, rawOffset=0){
     })));
   }
   const next=offset+batch.length;
-  return {success:true,version:"90.3.1",checkedAt:new Date().toISOString(),offset,total:specs.length,
+  return {success:true,version:"90.3.2",checkedAt:new Date().toISOString(),offset,total:specs.length,
     nextOffset:next<specs.length?next:null,checks,failed:checks.filter(x=>!x.ok),
     googleSheets:{configured:Boolean(String(env.GOOGLE_SHEETS_API_URL||"").trim())}};
 }
