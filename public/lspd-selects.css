@@ -51,7 +51,7 @@ html body :is(#pageContainer,#fibGlobalModalOverlay,#profileModal) .fib-ui-selec
 html body :is(#pageContainer,#fibGlobalModalOverlay,#profileModal) .fib-ui-select > button.fib-ui-select-trigger[role="combobox"]:disabled {background:var(--l89-bg-181e24,#eef2f6)!important;color:var(--l89-fg-b6c2ce,#67798b)!important;cursor:not-allowed!important;opacity:.8;}
 html body :is(#pageContainer,#fibGlobalModalOverlay,#profileModal) .fib-ui-select > select.fib-ui-native-select {position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;min-width:0!important;padding:0!important;margin:0!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important;clip-path:inset(50%);}
 
-/* V90.3.1: native select is only the form value; all interaction belongs to the combobox. */
+/* V90.3.2: native select is only the form value; all interaction belongs to the combobox. */
 html body .fib-ui-select > select.fib-ui-native-select[inert] {
  position:absolute!important;inset:0 auto auto 0!important;width:1px!important;height:1px!important;
  max-width:1px!important;max-height:1px!important;visibility:hidden!important;opacity:0!important;
