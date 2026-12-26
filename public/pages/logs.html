@@ -67,7 +67,7 @@
  }
  ["logsSearch","logsModule","logsAction"].forEach(id=>$(id).addEventListener("input",render));
  $("logsReload").addEventListener("click",load);
- window.addEventListener("fib-mdt:refresh-request",()=>{if(root.isConnected)load();});
+ window.__fibPageLifecycle.on(window,"fib-mdt:refresh-request",()=>{if(root.isConnected)load();});
  load();
 })();
 </script>

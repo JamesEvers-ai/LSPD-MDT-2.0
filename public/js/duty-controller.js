@@ -64,22 +64,24 @@
   // no second polling loop or cached live response is required.
   async function sync(force=false){
     const t=window.__fibSessionReady===false?'':token(), dispatch=!!document.getElementById('patrolsList');
-    if(t!==session){session=t;generation++;configPromise=null;lastSync=0;profileSyncAt=0;syncing=false;saving=false;pendingSync=false;reset();if(t)loadConfig().catch(error=>{if(t===token()&&error.status!==401&&error.status!==403)console.warn(error);});}
+    if(t!==session){session=t;generation++;configPromise=null;lastSync=0;profileSyncAt=0;syncing=false;saving=false;pendingSync=false;reset();}
+    if(document.visibilityState!=='visible')return;
+    if(t&&!configPromise)loadConfig().catch(error=>{if(t===token()&&error.status!==401&&error.status!==403)console.warn(error);});
     if(!t||typeof window.runServer!=='function')return;
     if(saving||syncing){if(force)pendingSync=true;return;}
-    if(!force&&document.visibilityState!=='visible')return;
-    const interval=(onDuty||dispatch)?5000:30000;
+    
+    const interval=30000;
     if(!force&&dispatch===dispatchMode&&Date.now()-lastSync<interval)return;
     const g=generation, profile=!ready||Date.now()-profileSyncAt>=60000;
-    syncing=true;dispatchMode=dispatch;
+    syncing=true;dispatchMode=dispatch;lastSync=Date.now();
     try{
       const result=await window.runServer('getPatrolSync',t,{dispatch,profile});
       if(g!==generation||t!==token()||saving||pendingSync)return;
       if(!result||result.success!==true)throw new Error(result?.message||'Dienststatus konnte nicht geladen werden.');
       if(Object.hasOwn(result,'callSign')){callSign=result.callSign||'';profileSyncAt=Date.now();}
-      ready=true;adopt(result.patrol);lastSync=Date.now();
+      ready=true;adopt(result.patrol);
       if(typeof result.revision==='string')window.dispatchEvent(new CustomEvent('fib-mdt:patrol-sync',{detail:{revision:result.revision,count:result.count}}));
-    }catch(error){if(g===generation&&t===token()){lastSync=Date.now();if(error.status===401||error.status===403){reset();}else console.warn('Dienststatus:',error);}}
+    }catch(error){if(g===generation&&t===token()){if(error.status===401||error.status===403){reset();}else console.warn('Dienststatus:',error);}}
     finally{if(g===generation){syncing=false;if(pendingSync&&!saving){pendingSync=false;sync(true);}}}
   }
   async function mutate(method,detail){
@@ -157,9 +159,8 @@
   window.addEventListener('fib-mdt:data-changed',e=>{
     if(/^(joinPatrol|deletePatrol|updatePatrol|createPatrol|setPatrolTenCode|savePersonnelDepartment|savePersonnelProfile)$/.test(e.detail?.method||''))sync(true);
   });
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync(true);});
-  window.addEventListener('focus',()=>{if(document.visibilityState==='visible')sync(true);});
-  window.setInterval(()=>{if(token()!==session||document.visibilityState==='visible')sync();},1000);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync();});
+  window.setInterval(()=>{if(document.visibilityState==='visible')sync();},30000);
   window.addEventListener("fib-mdt:session-ready",()=>sync(true));
   window.addEventListener("fib-mdt:session-cleared",()=>{close();sync(true);});
   window.fibGetPatrolDutyConfig=loadConfig;

@@ -35,6 +35,7 @@
     window.dispatchEvent(new CustomEvent("fib-mdt:session-invalid",{detail:{message:"Deine Sitzung ist abgelaufen. Bitte erneut anmelden."}}));
   }
   window.addEventListener("fib-mdt:session-cleared",()=>{clearDataCache();inflightReads.clear();lastToken=null;});
+  window.addEventListener("fib-mdt:permissions-changed",clearDataCache);
 
   function err(payload,status){ const e=new Error(payload?.message||payload?.error||`API-Fehler (HTTP ${status})`); e.status=status; e.code=payload?.code; e.requestId=payload?.requestId; return e; }
   function getToken(){ return sessionStorage.getItem(TOKEN_KEY)||""; }
@@ -52,7 +53,7 @@
     if(templateCache.has(filename)) return templateCache.get(filename);
     if(templateInflight.has(filename)) return templateInflight.get(filename);
     const task=(async()=>{
-      const response=await fetch(`/pages/${filename}?v=90.3.2`,{credentials:"same-origin",cache:"no-cache",headers:{Accept:"text/html"}});
+      const response=await fetch(`/pages/${filename}?v=91`,{credentials:"same-origin",cache:"no-cache",headers:{Accept:"text/html"}});
       const body=await response.text();
       if(!response.ok) throw err({message:body||`Seite ${filename} konnte nicht geladen werden.`},response.status);
       if(!body.trim()) throw new Error(`Die Seitendatei ${filename} ist leer.`);
@@ -84,9 +85,10 @@
     lastToken=token;
     const authRoutes={login:"login",requestAccount:"register",getCurrentUser:"session",getSessionInfo:"session-info",getMyPermissions:"permissions",logout:"logout",changeOwnPassword:"password",uploadOwnProfileImage:"profile-image",removeOwnProfileImage:"profile-image/remove"};
     const cacheable=isCacheableRead(method) && token && !authRoutes[method] && !(method==="getModuleItems"&&["dispatchbriefing","gangs","announcements"].includes(args[1])) && !["systemGetRankPermissions","systemGetDepartmentPermissions","systemGetPermissions","systemGetUsers","systemGetAllRanks"].includes(method);
-    const key=cacheable?stableKey(method,args,token):null;
+    const isRead=/^academyGet/.test(method)||["academyPassList","academyPassDetail","academyPassOptions","aiGetSources","aiGetUsage","aiAsk"].includes(method)||/^(get|list|load|systemGet|dashboardGet|fetch)[A-Z_]/.test(method) || ["getCurrentUser","getSessionInfo","getMyPermissions"].includes(method);
+    const key=isRead&&method!=="aiAsk"&&token?stableKey(method,args,token):null;
     if(key){
-      const entry=dataCache.get(key);
+      const entry=cacheable?dataCache.get(key):null;
       if(entry && entry.expiresAt>Date.now()) return entry.value;
       if(entry) dataCache.delete(key);
       if(inflightReads.has(key)) return inflightReads.get(key);
@@ -109,12 +111,12 @@
     finally { if(key && inflightReads.get(key)===requestTask) inflightReads.delete(key); }
     // Any successful write invalidates the shared data cache so subsequent reads
     // reflect changes made by this user. Live/patrol data is never cached above.
-    const isRead=/^academyGet/.test(method)||["academyPassList","academyPassDetail","academyPassOptions","aiGetSources","aiGetUsage","aiAsk"].includes(method)||/^(get|list|load|systemGet|dashboardGet|fetch)[A-Z_]/.test(method) || ["getCurrentUser","getSessionInfo","getMyPermissions"].includes(method);
+    
     if(!isRead){
       clearDataCache();
       window.dispatchEvent(new CustomEvent("fib-mdt:data-changed", {detail:{method, at:Date.now()}}));
     }
-    else if(key && requestCacheEpoch === cacheEpoch){
+    else if(cacheable && key && requestCacheEpoch === cacheEpoch){
       const ttl = PREFETCHABLE_SHEET_READS.has(method) ? PREFETCH_DATA_TTL_MS : DATA_TTL_MS;
       dataCache.set(key,{value:payload,expiresAt:Date.now()+ttl});
       if(dataCache.size>100) dataCache.delete(dataCache.keys().next().value);

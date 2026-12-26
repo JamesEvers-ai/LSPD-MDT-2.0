@@ -177,7 +177,7 @@
     } catch (error) {}
 
     if (type === "error") {
-      window.alert(message || title || "Fehler");
+      window.MDT?.notify?.({type:"error",title:title||"Fehler",message:message||"Ein Fehler ist aufgetreten.",duration:6500});
     }
   }
 
@@ -853,8 +853,8 @@
     const shareCreate=document.getElementById("recordShareCreate"),shareListButton=document.getElementById("recordShareListButton"),shareList=document.getElementById("recordShareList"),shareOutput=document.getElementById("recordShareOutput");
     async function loadShares(){if(!shareList?.isConnected)return;shareListButton.disabled=true;shareList.textContent="Freigaben werden geladen …";try{const rows=await window.runServer("getRecordShares",token(),record.id);if(!shareList.isConnected)return;shareList.innerHTML=rows.length?rows.map(r=>`<div class="records-share-row"><div><strong>${escapeHtml(r.created_by_name||"Unbekannt")}</strong><div class="records-secondary">Gültig bis ${escapeHtml(formatDate(r.expires_at))} · ${r.revoked_at?"Widerrufen":r.active?"Aktiv":"Abgelaufen"}</div></div>${r.active?`<button type="button" class="records-button small" data-share-revoke="${escapeAttr(r.id)}">Widerrufen</button>`:""}</div>`).join(""):"Keine Freigaben vorhanden.";}catch(e){if(shareList.isConnected)shareList.textContent=e.message||"Freigaben konnten nicht geladen werden.";}finally{if(shareListButton.isConnected)shareListButton.disabled=false;}}
     if(shareListButton)shareListButton.onclick=loadShares;
-    if(shareList)shareList.addEventListener("click",async e=>{const b=e.target.closest("[data-share-revoke]");if(!b||!window.confirm("Diese externe Freigabe widerrufen?"))return;b.disabled=true;try{await window.runServer("revokeRecordShare",token(),b.dataset.shareRevoke);await loadShares();}catch(e){b.disabled=false;notifyRecords("error","Widerruf fehlgeschlagen",e.message);}});
-    if(shareCreate)shareCreate.onclick=async()=>{if(!window.confirm("Externe Freigabe erstellen? Jeder mit dem Link kann den Inhalt einsehen."))return;shareCreate.disabled=true;try{const result=await window.runServer("createRecordShare",token(),record.id,Number(document.getElementById("recordShareDuration")?.value||1440));if(!shareOutput.isConnected)return;const url=new URL(result.url,document.baseURI).href;shareOutput.replaceChildren();const input=document.createElement("input");input.className="records-form-input";input.readOnly=true;input.value=url;input.setAttribute("aria-label","Externer Freigabelink");input.onclick=()=>input.select();const copy=document.createElement("button");copy.type="button";copy.className="records-button";copy.textContent="Kopieren";copy.onclick=async()=>{try{await navigator.clipboard.writeText(url);copy.textContent="Kopiert";}catch(_){input.focus();input.select();}};shareOutput.append(input,copy);await loadShares();}catch(e){notifyRecords("error","Freigabe fehlgeschlagen",e.message);}finally{if(shareCreate.isConnected)shareCreate.disabled=false;}};
+    if(shareList)shareList.addEventListener("click",async e=>{const b=e.target.closest("[data-share-revoke]");if(!b||!await window.FIB_MDT_MODAL.confirm({title:"Freigabe widerrufen",message:"Diese externe Freigabe widerrufen?",danger:true}))return;if(!b.isConnected||b.disabled)return;b.disabled=true;try{await window.runServer("revokeRecordShare",token(),b.dataset.shareRevoke);await loadShares();}catch(e){b.disabled=false;notifyRecords("error","Widerruf fehlgeschlagen",e.message);}});
+    if(shareCreate)shareCreate.onclick=async()=>{if(!await window.FIB_MDT_MODAL.confirm({title:"Externe Freigabe erstellen",message:"Externe Freigabe erstellen? Jeder mit dem Link kann den Inhalt einsehen.",danger:false}))return;if(!shareCreate.isConnected||shareCreate.disabled)return;shareCreate.disabled=true;try{const result=await window.runServer("createRecordShare",token(),record.id,Number(document.getElementById("recordShareDuration")?.value||1440));if(!shareOutput.isConnected)return;const url=new URL(result.url,document.baseURI).href;shareOutput.replaceChildren();const input=document.createElement("input");input.className="records-form-input";input.readOnly=true;input.value=url;input.setAttribute("aria-label","Externer Freigabelink");input.onclick=()=>input.select();const copy=document.createElement("button");copy.type="button";copy.className="records-button";copy.textContent="Kopieren";copy.onclick=async()=>{try{await navigator.clipboard.writeText(url);copy.textContent="Kopiert";}catch(_){input.focus();input.select();}};shareOutput.append(input,copy);await loadShares();}catch(e){notifyRecords("error","Freigabe fehlgeschlagen",e.message);}finally{if(shareCreate.isConnected)shareCreate.disabled=false;}};
 
     if (record.status !== "archived" && can(type.edit)) {
       addAction("Bearbeiten", "", function () {
@@ -980,8 +980,8 @@
     return true;
   }
 
-  function archiveRecord(recordId, typeId) {
-    if (!window.confirm("Soll diese Akte wirklich archiviert werden?")) return;
+  async function archiveRecord(recordId, typeId) {
+    if (!await window.FIB_MDT_MODAL.confirm({title:"Akte archivieren",message:"Soll diese Akte wirklich archiviert werden?",danger:false})) return;
 
     CloudApi.run
       .withSuccessHandler(function () {
@@ -995,13 +995,13 @@
       .archiveRecord(token(), recordId, typeId);
   }
 
-  function deleteRecord(recordId) {
+  async function deleteRecord(recordId) {
     if (!isMasterAccount()) {
       notifyRecords("error", "Kein Zugriff", "Nur Master-Accounts dürfen Akten endgültig löschen.");
       return;
     }
 
-    if (!window.confirm("Diese Akte wird endgültig gelöscht. Dieser Vorgang kann nicht rückgängig gemacht werden. Fortfahren?")) return;
+    if (!await window.FIB_MDT_MODAL.confirm({title:"Akte endgültig löschen",message:"Diese Akte wird endgültig gelöscht. Dieser Vorgang kann nicht rückgängig gemacht werden. Fortfahren?",danger:true})) return;
 
     CloudApi.run
       .withSuccessHandler(function () {

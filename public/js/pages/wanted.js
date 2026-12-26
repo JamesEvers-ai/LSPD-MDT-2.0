@@ -57,7 +57,7 @@
   function showModalError(title, message) {
     const m = modal();
     if (!m) {
-      window.alert(message || title || "Fehler");
+      window.FIB_MDT_NOTIFICATIONS?.error(title || "Fehler",message || "Ein Fehler ist aufgetreten.");
       return;
     }
 
@@ -183,22 +183,10 @@
   }
 
   function expired(row){return row.status!=="captured" && !!row.expires_on && row.expires_on.slice(0,10)<new Date().toISOString().slice(0,10);}
+  // Text search is performed by PostgREST, including the deferred fields.
   function matches(row) {
     if (state.typeFilter !== "all" && row.type !== state.typeFilter) return false;
-    if (state.statusFilter !== "all" && (expired(row)?"expired":row.status) !== state.statusFilter) return false;
-
-    const q = normalize(state.search);
-    if (!q) return true;
-
-    const haystack = [
-      row.type, row.name, row.alias, row.person_id, row.plate,
-      row.vehicle_model, row.vehicle_color, row.reason,
-      row.danger_level, row.last_seen, row.wanted_since,
-      row.captured_at, row.description, row.notes,
-      row.created_by_name, row.updated_by_name
-    ].map(normalize).join(" ");
-
-    return haystack.includes(q);
+    return state.statusFilter === "all" || (expired(row)?"expired":row.status) === state.statusFilter;
   }
 
   function loadingRow(colspan) {
@@ -337,7 +325,10 @@
   }
 
   function loadWanted(showLoader) {
-    if (state.loading) { state.pendingReload=true; return; }
+    if(document.visibilityState!=="visible")return;
+    const search=String(state.search||"").trim();
+    if (state.loading) { if(showLoader||state.requestSearch!==search)state.pendingReload=true; return; }
+    state.requestSearch=search;
     const mount=$("wantedActiveBody"); if(!mount)return;
     const t = token();
     if (!t) {
@@ -356,6 +347,7 @@
         state.loading = false;
         if($("wantedActiveBody")!==mount)return;
         state.loaded = true;
+        if(search!==String(state.search||"").trim()){state.pendingReload=false;loadWanted(false);return;}
         state.data = Array.isArray(result) ? result.map(cleanRow) : [];
         render();
         if(state.pendingReload){state.pendingReload=false;loadWanted(false);}
@@ -364,9 +356,10 @@
         state.loading = false;
         if($("wantedActiveBody")!==mount)return;
         state.loaded = false;
+        if(state.pendingReload){state.pendingReload=false;loadWanted(false);return;}
         showTableError(error && error.message ? error.message : "Die Daten konnten nicht geladen werden.");
       })
-      .getWanted(t, "", 200);
+      .getWanted(t, search, 200);
   }
 
   function showTableError(message) {
@@ -400,8 +393,17 @@
       .getWantedConfig(t);
   }
 
-  function openDetail(id){
-    const row=state.data.find(x=>x.id===id);if(!row)return;
+  let detailEpoch=0;
+  async function fetchDetail(id){
+    if(!state.data.some(row=>String(row.id)===String(id)))return null;
+    const serial=++detailEpoch,mount=$("wantedActiveBody"),t=token();
+    try{
+      const data=await window.runServer("getWantedEntry",t,id);
+      return serial===detailEpoch&&mount===$("wantedActiveBody")&&t===token()?cleanRow(data):null;
+    }catch(error){if(serial===detailEpoch&&mount===$("wantedActiveBody"))showModalError("BOLO konnte nicht geladen werden",error.message);return null;}
+  }
+  async function openDetail(id){
+    const row=await fetchDetail(id);if(!row)return;
     const fields=[["Art",typeLabel(row.type)],["Kennung",identifier(row)],["Alias / Fahrzeug",secondary(row)],["Status",expired(row)?"Abgelaufen":statusConfig(row.status).label],["Gefährlichkeit",dangerConfig(row.danger_level).label],["Bewaffnet",row.armed?"Ja":"Nein"],["Zuletzt gesehen",row.last_seen],["Gültig bis",row.expires_on],["Grund",row.reason],["Beschreibung",row.description],["Interne Anmerkungen",row.notes]];
     let link="";try{const u=new URL(row.image_url);if(u.protocol==="https:")link='<a target="_blank" rel="noopener noreferrer" href="'+escapeHtml(u.href)+'">Bild öffnen (extern)</a>';}catch{}
     modal().open({title:row.name,subtitle:"BOLO · Detailansicht",body:'<div class="bolo-detail">'+fields.filter(x=>x[1]).map(([k,v])=>'<section><strong>'+escapeHtml(k)+'</strong><div>'+escapeHtml(v)+'</div></section>').join('')+link+'</div>',saveVisible:false,modalClass:"agents"});
@@ -544,6 +546,7 @@
   }
 
   function openCreateModal() {
+    detailEpoch++;
     if (!state.permissions.create) {
       showModalError("Keine Berechtigung", "Du besitzt keine Berechtigung, BOLO-Einträge zu erstellen.");
       return;
@@ -551,7 +554,7 @@
 
     const m = modal();
     if (!m) {
-      window.alert("Das globale MDT-Modal ist nicht verfügbar.");
+      window.FIB_MDT_NOTIFICATIONS?.error("BOLO","Das globale MDT-Modal ist nicht verfügbar.");
       return;
     }
 
@@ -574,9 +577,9 @@
     bindFormEvents();
   }
 
-  function openEditModal(id) {
+  async function openEditModal(id) {
     if (!state.permissions.edit) return;
-    const row = state.data.find(item => String(item.id) === String(id));
+    const row = await fetchDetail(id);
     if (!row) return;
 
     const m = modal();
@@ -681,6 +684,7 @@
   }
 
   function openDeleteModal(id) {
+    detailEpoch++;
     if (!state.permissions.delete) return;
 
     const row = state.data.find(item => String(item.id) === String(id));
@@ -744,7 +748,11 @@
     if (refreshButton) refreshButton.addEventListener("click", function() { loadWanted(true); });
 
     const search = $("wantedSearch");
-    if (search) search.addEventListener("input", function() { state.search = search.value; render(); });
+    if (search) {
+      let searchTimer=null;
+      search.addEventListener("input", function(){state.search=search.value;clearTimeout(searchTimer);searchTimer=setTimeout(()=>{if(search.isConnected&&document.visibilityState==="visible")loadWanted(false);},400);});
+      window.__fibPageLifecycle.addCleanup(()=>clearTimeout(searchTimer));
+    }
 
     const typeFilter = $("wantedTypeFilter");
     if (typeFilter) typeFilter.addEventListener("change", function() { state.typeFilter = typeFilter.value; render(); });
