@@ -13,11 +13,17 @@ export function decoratePass(p,ranks,userRank){const rank=findRank(ranks,p.rank_
 export async function allPassRows(env,table,query){const rows=[];for(let off=0;off<100000;off+=200){const page=await db(env,table,{query:{...query,limit:'200',offset:String(off)}});if(!Array.isArray(page))throw recordError('Ausbildungsdaten unvollständig.',502);rows.push(...page);if(page.length<200)return rows;}throw recordError('Zu viele Ausbildungsdaten. Bitte Mitarbeiter auswählen.',400);}
 export async function provisionRankPasses(env,ranks,user){
  if(!user?.id||!user.active||!user.approved||!findRank(ranks,user.rank))return;
- const templates=(await allPassRows(env,TEMPLATE,{select:templateCols,active:'eq.true',order:'id.asc'})).filter(t=>t.active&&t.rank_id&&rankAllows(ranks,user.rank,t.rank_id));
+ const templates=(await allPassRows(env,TEMPLATE,{select:'id,rank_id,active',active:'eq.true',order:'id.asc'})).filter(t=>t.active&&t.rank_id&&rankAllows(ranks,user.rank,t.rank_id));
  if(!templates.length)return;
  const existing=await allPassRows(env,PASS,{select:'id,template_id',user_id:'eq.'+user.id,order:'id.asc'});
  const seen=new Set(existing.map(p=>p.template_id)),now=new Date().toISOString();
- const rows=templates.filter(t=>!seen.has(t.id)).map(t=>({id:id('AP'),template_id:t.id,rank_id:t.rank_id,user_id:user.id,user_name:user.name,fto_id:null,fto_name:'',title:t.title,steps:t.steps.map(s=>({id:id('APS'),title:s.title,kind:s.kind,test_id:s.test_id||null,assigned_at:now})),active:true,created_by:t.created_by}));
+ const missing=templates.filter(t=>!seen.has(t.id)).map(t=>t.id), details=[];
+ for(let i=0;i<missing.length;i+=50){
+  const batch=missing.slice(i,i+50), ids=new Set(batch);
+  const loaded=await allPassRows(env,TEMPLATE,{select:templateCols,id:'in.('+batch.join(',')+')',active:'eq.true',order:'id.asc'});
+  details.push(...loaded.filter(t=>ids.has(t.id)&&t.active&&rankAllows(ranks,user.rank,t.rank_id)));
+ }
+ const rows=details.map(t=>({id:id('AP'),template_id:t.id,rank_id:t.rank_id,user_id:user.id,user_name:user.name,fto_id:null,fto_name:'',title:t.title,steps:t.steps.map(s=>({id:id('APS'),title:s.title,kind:s.kind,test_id:s.test_id||null,assigned_at:now})),active:true,created_by:t.created_by}));
  // Unique index + ignore-duplicates handles simultaneous page opens without resetting progress.
  for(let i=0;i<rows.length;i+=50)await db(env,PASS,{method:'POST',query:{on_conflict:'user_id,template_id'},body:rows.slice(i,i+50),prefer:'resolution=ignore-duplicates,return=minimal'});
 }

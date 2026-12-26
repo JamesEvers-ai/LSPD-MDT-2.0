@@ -115,7 +115,7 @@ export async function academyUpload(request,env){
    if(file.size>10*1024*1024) return bad("Die PDF darf maximal 10 MB groß sein.");
    if(new TextDecoder().decode(await file.slice(0,5).arrayBuffer())!=="%PDF-")return bad("Die Datei ist keine gültige PDF-Datei.");
    const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_"); const path=`${au.user.id}/${crypto.randomUUID()}-${safeName}`; const {url,key}=config(env);
-   const upload=await fetch(`${url}/storage/v1/object/academy-documents/${path}`,{method:"POST",headers:{apikey:key,Authorization:`Bearer ${key}`,"Content-Type":"application/pdf","x-upsert":"false"},body:await file.arrayBuffer()});
+   const upload=await fetch(`${url}/storage/v1/object/academy-documents/${path}`,{method:"POST",headers:{apikey:key,Authorization:`Bearer ${key}`,"Content-Type":"application/pdf","Cache-Control":"no-store, max-age=0","x-upsert":"false"},body:await file.arrayBuffer()});
    if(!upload.ok){const msg=await upload.text();throw Object.assign(new Error(`PDF konnte nicht gespeichert werden: ${msg.slice(0,240)}`),{status:upload.status});}
    const row={id:id("ACD"),title,category,description:`Importierte PDF: ${file.name}`,content:"",file_name:file.name,file_path:path,mime_type:"application/pdf",file_size:file.size,active:false,eligible_rank_ids:[],eligible_user_ids:[],created_by:au.user.id,created_by_name:au.user.name,created_at:new Date().toISOString(),updated_at:new Date().toISOString()};
    try{await db(env,"academy_documents",{method:"POST",body:row,prefer:"return=minimal"});}catch(error){await fetch(`${url}/storage/v1/object/academy-documents/${path}`,{method:"DELETE",headers:{apikey:key,Authorization:`Bearer ${key}`}}).catch(()=>{});throw error;}

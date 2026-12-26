@@ -1,6 +1,6 @@
 import {db} from "./supabase.js";
 
-// v90.3.2: write only the confirmed production schema. Never retry a mutation.
+// v91: write only the confirmed production schema. Never retry a mutation.
 function schemaError(message) {
   return Object.assign(new Error(message+" Bitte einen Master informieren (BOLO_SCHEMA_MISMATCH)."),{status:409,code:"BOLO_SCHEMA_MISMATCH"});
 }
@@ -30,4 +30,31 @@ export async function persistWanted(env,options){
     if(missingWantedColumn(error))throw schemaError("Das BOLO-Schema hat sich geändert oder der Schema-Cache ist veraltet. Der Eintrag wurde nicht gespeichert.");
     throw error;
   }
+}
+
+// Explicit projections, including a bounded READ-only compatibility path for older
+// schemas. Never retry a write. Remember only missing column names, never row data.
+const missingByProject=new Map();
+export async function readWanted(env,query,search=""){
+ const project=String(env.SUPABASE_URL||"");
+ const cached=missingByProject.get(project);
+ const missing=new Set(cached&&cached.until>Date.now()?cached.columns:[]);
+ const requested=query.select.split(",");
+ const legacy={created_by_name:"created_by",updated_by_name:"updated_by",created_by_user_id:"created_by_id",updated_by_user_id:"updated_by_id"};
+ const searchable=["type","name","alias","person_id","plate","vehicle_model","vehicle_color","reason","danger_level","last_seen","wanted_since","captured_at","description","notes","created_by_name","updated_by_name"];
+ const adapt=cols=>[...new Set(cols.flatMap(k=>!missing.has(k)?[k]:legacy[k]&&!missing.has(legacy[k])?[legacy[k]]:[]))];
+ for(let attempt=0;attempt<8;attempt++){
+  const columns=adapt(requested),q={...query,select:columns.join(",")};
+  if(search)q.or="("+adapt(searchable).map(k=>k+".ilike.*"+search+"*").join(",")+")";
+  try{
+   const rows=await db(env,"fib_wanted",{query:q});
+   return (rows||[]).map(r=>Object.fromEntries(columns.filter(k=>Object.hasOwn(r,k)).map(k=>[k,r[k]])));
+  }catch(e){
+   const column=missingWantedColumn(e);
+   if(!column||missing.has(column)||!([...requested,...searchable,...Object.values(legacy)]).includes(column)||["id","name","type","reason","status"].includes(column))throw e;
+   missing.add(column);missingByProject.set(project,{columns:[...missing],until:Date.now()+300000});
+   if(missingByProject.size>20)missingByProject.delete(missingByProject.keys().next().value);
+  }
+ }
+ throw schemaError("BOLO-Leseansicht nicht mit dem vorhandenen Schema kompatibel.");
 }

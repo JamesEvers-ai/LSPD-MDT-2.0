@@ -7,7 +7,7 @@ import {academyReleased} from './academy.js';
 const methods=new Set(['aiGetSources','aiGetUsage','aiAsk']);
 const MAX_SOURCE=18000,MAX_QUESTION=1200;
 // Only this Cloudflare-hosted model is permitted. No external API or paid fallback.
-const MODEL='@cf/meta/llama-3.1-8b-instruct-awq';
+const MODEL='@cf/google/gemma-4-26b-a4b-it';
 const MAX_OUTPUT=700;
 const enabled=env=>typeof env.AI?.run==='function'&&text(env.LSPD_AI_FREE_PLAN_CONFIRMED).toLowerCase()==='true'&&text(env.LSPD_AI_DISABLED).toLowerCase()!=='true';
 const safeId=x=>/^[A-Za-z0-9_-]{1,80}$/.test(String(x));
@@ -28,6 +28,8 @@ function providerError(e){
  // The binding may return an AI error number as code or embed it in its message.
  const details=[e?.code,e?.message,...(Array.isArray(e?.errors)?e.errors.map(x=>x?.code):[])].join(' ');
  if(/\b3036\b/.test(details))return Object.assign(recordError('Das kostenlose Cloudflare-KI-Kontingent ist ausgeschöpft. Bitte nach dem täglichen Reset (00:00 UTC) erneut versuchen.',429),{code:'AI_FREE_QUOTA'});
+ if(/\b5035\b/.test(details))return Object.assign(recordError('Das KI-Modell erfordert inzwischen einen kostenpflichtigen Tarif. Kein Wechsel oder Alternativmodell wird automatisch verwendet. Bitte Master informieren.',503),{code:'AI_PAID_MODEL_REQUIRED'});
+ if(Number(e?.status??e?.statusCode)===410||/\b(?:5028|5007)\b/.test(details))return Object.assign(recordError('Das konfigurierte KI-Modell ist nicht mehr verfügbar. Bitte Master informieren.',503),{code:'AI_MODEL_UNAVAILABLE'});
  if(Number(e?.status??e?.statusCode)===429||/\b(?:429|3040)\b/.test(details))return recordError('Cloudflare AI ist ausgelastet oder das Anfragelimit ist erreicht. Bitte später erneut versuchen.',429);
  return recordError('Cloudflare AI ist derzeit nicht verfügbar. Master soll Binding, Tarif und Modell prüfen.',502);
 }
@@ -62,10 +64,15 @@ export async function aiDispatch(method,args,env,token){
  let timer,result;
  try{
   // One invocation only. Timing out does not guarantee cancellation at the provider.
-  result=await Promise.race([env.AI.run(MODEL,{messages:[{role:'system',content:instructions},{role:'user',content:input}],max_tokens:MAX_OUTPUT,temperature:0.2,stream:false}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('AI_TIMEOUT')),25000);})]);
+  result=await Promise.race([env.AI.run(MODEL,{messages:[{role:'system',content:instructions},{role:'user',content:input}],max_completion_tokens:MAX_OUTPUT,chat_template_kwargs:{enable_thinking:false},temperature:0.2,stream:false,store:false,n:1}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('AI_TIMEOUT')),25000);})]);
  }catch(e){if(e?.message==='AI_TIMEOUT')throw recordError('Cloudflare AI: Zeitlimit erreicht. Die Anfrage wird nicht automatisch wiederholt.',504);throw providerError(e);}finally{clearTimeout(timer);}
  if(result?.success===false||result?.errors?.length)throw providerError(result);
- const answer=typeof result?.response==='string'?result.response.trim():'';
- if(!answer)throw recordError('Cloudflare AI hat keine Textantwort geliefert.',502);
- return {answer:answer.slice(0,12000),excerpted:retrieved.excerpted,sources:retrieved.sources.map(({content,...s},i)=>({...s,number:i+1})),incomplete:Number(result?.usage?.completion_tokens)>=MAX_OUTPUT};
+ // Gemma 4 uses the chat-completion response, not the legacy {response} field.
+ // Never present reasoning, tool-call data or provider metadata as the answer.
+ const choice=Array.isArray(result?.choices)?result.choices[0]:null;
+ if(choice?.finish_reason==='content_filter'||choice?.message?.refusal)throw recordError('Die KI konnte zu dieser Frage keine Antwort ausgeben. Bitte formuliere sie anders.',502);
+ const answer=typeof choice?.message?.content==='string'?choice.message.content.trim():'';
+ const incomplete=choice?.finish_reason==='length'||Number(result?.usage?.completion_tokens)>=MAX_OUTPUT;
+ if(!answer)throw recordError(incomplete?'Die KI hat das Antwortlimit erreicht, bevor sie eine Textantwort liefern konnte. Bitte stelle eine kürzere, gezieltere Frage.':'Cloudflare AI hat keine Textantwort geliefert.',502);
+ return {answer:answer.slice(0,12000),excerpted:retrieved.excerpted,sources:retrieved.sources.map(({content,...s},i)=>({...s,number:i+1})),incomplete:incomplete||answer.length>12000};
 }

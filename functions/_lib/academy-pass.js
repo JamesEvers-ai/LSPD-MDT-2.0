@@ -4,23 +4,28 @@ import {authz,text,id,recordError,effectivePermission} from './api-access.js';
 import {academyCanManage,academyReleased} from './academy.js';
 import {TEMPLATE,templateCols,findRank,rankAllows,decoratePass,allPassRows,provisionRankPasses,normalizeTemplateSteps} from './rank-passports-v87.js';
 const TABLE='lspd_academy_passes';
-const METHODS=new Set(['academyPassList','academyPassDetail','academyPassOptions','academyPassSave','academyPassConfirm','academyGetPassTemplates','academySavePassTemplate']);
+const METHODS=new Set(['academyPassList','academyPassDetail','academyPassOptions','academyPassSave','academyPassConfirm','academyGetPassTemplates','academyGetPassTemplate','academySavePassTemplate']);
 const validId=v=>{const s=text(v);if(!/^[A-Za-z0-9_-]{1,80}$/.test(s))throw recordError('Ungültige Kennung.');return s;};
 const bounded=(v,max)=>{const s=text(v);if(!s||s.length>max)throw recordError(`Bitte einen Text mit 1–${max} Zeichen eingeben.`);return s;};
 const cols='id,user_id,user_name,fto_id,fto_name,title,steps,version,created_by,updated_at,active,rank_id,template_id';
-const summary=r=>{const {steps,...rest}=r;return {...rest,total:steps.length,completed:steps.filter(s=>s.completed_at).length};};
+const summary=r=>{const {steps,...rest}=r;return {...rest,total:steps?.length??Number(r.total),completed:steps?steps.filter(s=>s.completed_at).length:Number(r.completed)};};
 export async function academyPassDispatch(method,args,env,token){
  if(!METHODS.has(method))return undefined;
  const au=await authz(env,token,'academy.view');if(!au.master&&!au.department)throw recordError('Keine Academy-Zuordnung.',403);
  const ranks=await rankRows(env),rank=ranks.find(r=>String(r.id)===String(au.user.rank)||r.name===au.user.rank),manage=academyCanManage(au,rank),uid=validId(au.user.id);
  const ftoEligible=manage||/^Officer III\+1$/i.test(rank?.name||'');
- const d=args[1]||{};
+ const d=args[1]||{}, useSummary=env.LSPD_EGRESS_V91==='true', listTable=useSummary?'lspd_academy_pass_summary_v91':TABLE, listCols=useSummary?cols.replace(',steps',',total,completed'):cols;
  const get=async v=>{const rows=await db(env,TABLE,{query:{select:cols,id:'eq.'+validId(v),limit:'1'}});if(!rows?.length)throw recordError('Ausbildungspass nicht gefunden.',404);return rows[0];};
  const mayRead=r=>manage||r.active&&((r.user_id===uid&&rankAllows(ranks,au.user.rank,r.rank_id))||(ftoEligible&&r.fto_id===uid&&r.user_id!==uid));
  const getUser=async v=>{const target=(await db(env,'users',{query:{select:'id,name,rank,active,approved',id:'eq.'+validId(v),limit:'1'}}))?.[0];if(!target)throw recordError('Mitarbeiter nicht gefunden.',404);return target;};
  if(method==='academyGetPassTemplates'){
   if(!manage)throw recordError('Keine Ausbilderberechtigung.',403);
-  return {items:(await allPassRows(env,TEMPLATE,{select:templateCols,order:'title.asc,id.asc'})).map(t=>decoratePass(t,ranks,null))};
+  return {items:(await allPassRows(env,useSummary?'lspd_academy_template_summary_v91':TEMPLATE,{select:useSummary?templateCols.replace(',steps',',total'):templateCols,order:'title.asc,id.asc'})).map(t=>{const {steps,...rest}=decoratePass(t,ranks,null);return {...rest,total:steps?.length??Number(t.total)};})};
+ }
+ if(method==='academyGetPassTemplate'){
+  if(!manage)throw recordError('Keine Ausbilderberechtigung.',403);
+  const item=(await db(env,TEMPLATE,{query:{select:templateCols,id:'eq.'+validId(d.id),limit:'1'}}))?.[0];
+  if(!item)throw recordError('Vorlage nicht gefunden.',404);return decoratePass(item,ranks,null);
  }
  if(method==='academySavePassTemplate'){
   if(!manage)throw recordError('Keine Ausbilderberechtigung.',403);
@@ -43,10 +48,10 @@ export async function academyPassDispatch(method,args,env,token){
   const target=targetId&&targetId!==uid?await getUser(targetId):au.user;
   if(!admin||targetId)await provisionRankPasses(env,ranks,target);
   const offset=Math.max(0,Math.min(10000,Math.floor(Number(d.offset)||0)));
-  const query={...(targetId?{user_id:'eq.'+targetId}:{}),select:cols,order:'updated_at.desc,id.asc',...(admin||personal&&manage?{}:{active:'eq.true',...(targetId?{}:ftoEligible?{or:`(user_id.eq.${uid},fto_id.eq.${uid})`}:{user_id:`eq.${uid}`})})};
-  if(admin&&!targetId){const rows=await db(env,TABLE,{query:{...query,offset:String(offset),limit:'51'}})||[];return {manage,fto:ftoEligible,items:rows.slice(0,50).map(r=>summary(decoratePass(r,ranks,null))),hasMore:rows.length>50};}
-  const rows=(await allPassRows(env,TABLE,query)).filter(r=>admin||personal&&manage||mayRead(r)&& (r.user_id!==uid||rankAllows(ranks,au.user.rank,r.rank_id)));
-  const items=rows.map(r=>decoratePass(r,ranks,r.user_id===target.id?target.rank:null)).filter(p=>admin||personal||!d.filter||d.filter==='all'||d.filter==='current'&&p.current_rank||d.filter==='open'&&p.steps.some(s=>!s.completed_at)||d.filter==='done'&&p.steps.every(s=>s.completed_at));
+  const query={...(targetId?{user_id:'eq.'+targetId}:{}),select:listCols,order:'updated_at.desc,id.asc',...(admin||personal&&manage?{}:{active:'eq.true',...(targetId?{}:ftoEligible?{or:`(user_id.eq.${uid},fto_id.eq.${uid})`}:{user_id:`eq.${uid}`})})};
+  if(admin&&!targetId){const rows=await db(env,listTable,{query:{...query,offset:String(offset),limit:'51'}})||[];return {manage,fto:ftoEligible,items:rows.slice(0,50).map(r=>summary(decoratePass(r,ranks,null))),hasMore:rows.length>50};}
+  const rows=(await allPassRows(env,listTable,query)).filter(r=>admin||personal&&manage||mayRead(r)&& (r.user_id!==uid||rankAllows(ranks,au.user.rank,r.rank_id)));
+  const items=rows.map(r=>summary(decoratePass(r,ranks,r.user_id===target.id?target.rank:null))).filter(p=>admin||personal||!d.filter||d.filter==='all'||d.filter==='current'&&p.current_rank||d.filter==='open'&&p.completed<p.total||d.filter==='done'&&p.completed===p.total);
   if(!admin||targetId)items.sort((a,b)=>(a.rank_level??-1)-(b.rank_level??-1)||String(a.title).localeCompare(String(b.title),'de')||String(a.id).localeCompare(String(b.id)));
   return {manage,fto:ftoEligible,items:items.slice(offset,offset+50).map(summary),hasMore:items.length>offset+50};
  }

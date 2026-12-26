@@ -5,6 +5,10 @@ export function config(env) {
   return { url, key };
 }
 export async function db(env, table, { method = "GET", query = {}, body, prefer } = {}) {
+  // Do not silently use PostgREST's default full-row projection.
+  if((method==="GET"||String(prefer||"").includes("return=representation"))&&(!String(query.select||"").trim()||/(^|[,(])\s*\*\s*(?=$|[,)])/.test(query.select)||String(query.select).trim()==="*")){
+    throw Object.assign(new Error("Interne Abfrage ohne explizite Spaltenauswahl: "+table),{status:500,code:"DB_PROJECTION_REQUIRED"});
+  }
   const { url, key } = config(env);
   const qs = new URLSearchParams(query).toString();
   const response = await fetch(`${url}/rest/v1/${encodeURIComponent(table)}${qs ? `?${qs}` : ""}`, {
