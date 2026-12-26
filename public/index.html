@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<script src="/js/desktop-access.js?v=90.3.2"></script>
+<script src="/js/desktop-access.js?v=91"></script>
 <style>
 
 /* =========================================================
@@ -806,8 +806,8 @@
     content="width=device-width, initial-scale=1.0"
   >
 
-  <title>LSPD MDT · v90.3.2</title>
-  <script src="/js/theme-v89.js?v=90.3.2"></script>
+  <title>LSPD MDT · v91</title>
+  <script src="/js/theme-v89.js?v=91"></script>
 
   <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=370">
   <link rel="shortcut icon" href="/favicon.ico?v=370">
@@ -2723,22 +2723,22 @@
     @media(max-width:650px) { .fib-duty-picker { right:8px; width:calc(100vw - 16px); max-height:68vh; } .fib-duty-options { grid-template-columns:repeat(2,minmax(0,1fr)); } }
   </style>
 
-  <script src="/js/cloud-api.js?v=90.3.2" defer></script>
-  <script src="/js/notifications.js?v=90.3.2" defer></script>
-<script src="/js/assistant-chat-v83.js?v=90.3.2" defer></script>
-<script src="/js/document-policy-v85.js?v=90.3.2" defer></script>
-<link rel="stylesheet" href="/document-policy-v85.css?v=90.3.2">
-<link rel="stylesheet" href="/lspd-v83.css?v=90.3.2">
-<link rel="stylesheet" href="/rank-passports-v87.css?v=90.3.2">
-<script src="/js/rank-passport-cards-v87.js?v=90.3.2" defer></script>
-<script src="/js/personnel-assistant-v81.js?v=90.3.2" defer></script>
-<link rel="stylesheet" href="/lspd-personnel-assistant.css?v=90.3.2">
-<script src="/js/mdt-rich-text.js?v=90.3.2" defer></script>
-<link rel="stylesheet" href="/lspd-design.css?v=90.3.2">
-<link rel="stylesheet" href="/lspd-selects.css?v=90.3.2">
-<link rel="stylesheet" href="/lspd-page-guide.css?v=90.3.2">
-<link rel="stylesheet" href="/lspd-catalogs-v51.css?v=90.3.2">
-  <link rel="stylesheet" href="/lspd-workspace.css?v=90.3.2">
+  <script src="/js/cloud-api.js?v=91" defer></script>
+  <script src="/js/notifications.js?v=91" defer></script>
+<script src="/js/assistant-chat-v83.js?v=91" defer></script>
+<script src="/js/document-policy-v85.js?v=91" defer></script>
+<link rel="stylesheet" href="/document-policy-v85.css?v=91">
+<link rel="stylesheet" href="/lspd-v83.css?v=91">
+<link rel="stylesheet" href="/rank-passports-v87.css?v=91">
+<script src="/js/rank-passport-cards-v87.js?v=91" defer></script>
+<script src="/js/personnel-assistant-v81.js?v=91" defer></script>
+<link rel="stylesheet" href="/lspd-personnel-assistant.css?v=91">
+<script src="/js/mdt-rich-text.js?v=91" defer></script>
+<link rel="stylesheet" href="/lspd-design.css?v=91">
+<link rel="stylesheet" href="/lspd-selects.css?v=91">
+<link rel="stylesheet" href="/lspd-page-guide.css?v=91">
+<link rel="stylesheet" href="/lspd-catalogs-v51.css?v=91">
+  <link rel="stylesheet" href="/lspd-workspace.css?v=91">
 
 
 <style id="lspd-duty-light-overrides">
@@ -2874,10 +2874,19 @@
 .fib-status-chip[data-db-color]{border-color:var(--fib-db-color)!important;}
 .fib-status-chip[data-db-color] strong{color:var(--fib-db-color)!important;}
 </style>
-<link rel="stylesheet" href="/lspd-personnel-v88.css?v=90.3.2">
-<link rel="stylesheet" href="/lspd-theme-v89.css?v=90.3.2">
-<link rel="stylesheet" href="/dispatch-staffing-v89.css?v=90.3.2">
-<script src="/js/dispatch-staffing-v89.js?v=90.3.2" defer></script>
+<link rel="stylesheet" href="/lspd-personnel-v88.css?v=91">
+<link rel="stylesheet" href="/lspd-theme-v89.css?v=91">
+<link rel="stylesheet" href="/dispatch-staffing-v89.css?v=91">
+<script src="/js/dispatch-staffing-v89.js?v=91" defer></script>
+<style>
+.lspd-decision-dialog{padding:0;border:0;border-radius:14px;background:transparent;max-width:calc(100vw - 32px);width:480px;overflow:visible}
+.lspd-decision-dialog::backdrop{background:rgba(13,23,36,.58)}
+.lspd-decision-dialog .fib-global-modal{width:100%;min-width:0;max-width:100%;transform:none;background:var(--l89-bg-141a22,#fff);color:var(--l89-fg-dae2ec,#243447);box-shadow:0 20px 70px #0005}
+.lspd-decision-dialog .fib-global-modal-header,.lspd-decision-dialog .fib-global-modal-footer{background:var(--l89-bg-141a22,#fff);border-color:var(--l89-line-445360,#d6e0e9)}
+.lspd-decision-dialog .fib-global-modal-title,.lspd-decision-dialog .fib-confirm-message{color:var(--l89-fg-dae2ec,#243447);font-size:14px}
+.lspd-decision-dialog textarea{display:block;width:100%;margin-top:12px;padding:10px;border:1px solid var(--l89-line-445360,#d6e0e9);border-radius:8px;background:var(--l89-bg-171d22,#f4f7fa);color:inherit;resize:vertical;font:inherit}
+.lspd-decision-dialog .fib-global-modal-footer{justify-content:flex-end}
+</style>
 </head>
 
 
@@ -3173,7 +3182,7 @@
 
 
       <div class="sidebar-user">
-        <div class="lspd-build-version" title="Installierte MDT-Version">MDT v90.3.2</div>
+        <div class="lspd-build-version" title="Installierte MDT-Version">MDT v91</div>
 
         <div
           class="user-card"
@@ -3583,6 +3592,7 @@
     let sessionSyncInterval = null;
 
     let sessionSyncRunning = false;
+    let lastSessionSyncAt = 0;
 
 
     /* =====================================================
@@ -6185,146 +6195,28 @@ const NAVIGATION = [
     }
 
 
-    function compressProfileImage(
-      file,
-      callback
-    ) {
-
-      const reader =
-        new FileReader();
-
-
-      reader.onload =
-        function() {
-
-          const image =
-            new Image();
-
-
-          image.onload =
-            function() {
-
-              const maxSize =
-                512;
-
-
-              let width =
-                image.width;
-
-
-              let height =
-                image.height;
-
-
-              if (
-                width >
-                  maxSize ||
-                height >
-                  maxSize
-              ) {
-
-                const scale =
-                  Math.min(
-                    maxSize / width,
-                    maxSize / height
-                  );
-
-
-                width =
-                  Math.round(
-                    width * scale
-                  );
-
-
-                height =
-                  Math.round(
-                    height * scale
-                  );
-
-              }
-
-
-              const canvas =
-                document.createElement(
-                  "canvas"
-                );
-
-
-              canvas.width =
-                width;
-
-
-              canvas.height =
-                height;
-
-
-              const context =
-                canvas.getContext(
-                  "2d"
-                );
-
-
-              context.drawImage(
-                image,
-                0,
-                0,
-                width,
-                height
-              );
-
-
-              const dataUrl =
-                canvas.toDataURL(
-                  "image/jpeg",
-                  0.82
-                );
-
-
-              callback({
-
-                dataUrl:
-                  dataUrl,
-
-                fileName:
-                  "profile_" +
-                  Date.now() +
-                  ".jpg"
-
-              });
-
-            };
-
-
-          image.onerror =
-            function() {
-
-              callback(
-                null
-              );
-
-            };
-
-
-          image.src =
-            reader.result;
-
-        };
-
-
-      reader.onerror =
-        function() {
-
-          callback(
-            null
-          );
-
-        };
-
-
-      reader.readAsDataURL(
-        file
-      );
-
+    function compressProfileImage(file, callback) {
+      const url = URL.createObjectURL(file);
+      const image = new Image();
+      const finish = result => { URL.revokeObjectURL(url); callback(result); };
+      image.onerror = () => finish(null);
+      image.onload = () => {
+        let result = null;
+        try {
+          const scale = Math.min(1, 800 / image.naturalWidth, 800 / image.naturalHeight);
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+          const context = canvas.getContext("2d");
+          context.drawImage(image, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL("image/webp", 0.75);
+          if (dataUrl.startsWith("data:image/webp;base64,")) {
+            result = { dataUrl, fileName: "profile_" + Date.now() + ".webp" };
+          }
+        } catch (_) { /* Unsupported/invalid image: existing UI shows the error. */ }
+        finish(result);
+      };
+      image.src = url;
     }
 
 
@@ -6843,11 +6735,8 @@ const NAVIGATION = [
       }
 
 
-      /*
-       * Einmal direkt synchronisieren, damit Änderungen
-       * nicht erst nach 30 Sekunden sichtbar werden.
-       */
-      syncCurrentSession();
+      // Bootstrap hat die Sitzung bereits geladen. Kein doppelter Startabruf.
+      lastSessionSyncAt=Date.now();
 
 
       sessionSyncInterval =
@@ -6877,12 +6766,13 @@ const NAVIGATION = [
 
       sessionSyncRunning =
         false;
+      lastSessionSyncAt=0;
 
     }
 
 
     function syncCurrentSession() {
-      if (document.visibilityState !== "visible") return;
+      if (document.visibilityState !== "visible" || Date.now()-lastSessionSyncAt<30000) return;
 
       if (
         sessionSyncRunning ||
@@ -6911,6 +6801,7 @@ const NAVIGATION = [
 
       sessionSyncRunning =
         true;
+      lastSessionSyncAt=Date.now();
 
 
       const token =
@@ -6956,7 +6847,7 @@ const NAVIGATION = [
             const previousRankIdentity = String(currentUser?.rankId || currentUser?.rank || "");
             currentUser =
               user;
-
+            if(document.visibilityState!=="visible"){sessionSyncRunning=false;return;}
 
             CloudApi.run
 
@@ -7263,14 +7154,7 @@ const NAVIGATION = [
     );
 
 
-    window.addEventListener(
-      "focus",
-      function() {
 
-        syncCurrentSession();
-
-      }
-    );
 
 
     /* =====================================================
@@ -7941,39 +7825,43 @@ const NAVIGATION = [
     return true;
   }
 
-  function confirm(options) {
+  // Independent top-layer dialog: never replaces a record/personnel editor.
+  let decisionDialog = null;
+  function decision(options, inputMode) {
     const config = options || {};
-    return new Promise(function (resolve) {
-      let settled = false;
-      function finish(value) {
-        if (settled) return;
-        settled = true;
-        resolve(value);
-      }
-      const opened = open({
-        title: config.title || "Aktion bestätigen",
-        subtitle: config.subtitle || "Bitte prüfe diese Aktion.",
-        body: config.message ? '<div class="fib-confirm-message"></div>' : "",
-        cancelText: config.cancelText || "Abbrechen",
-        cancelVisible: true,
-        focus: false,
-        onClose: function () { finish(false); },
-        buttons: [
-          { label: config.confirmText || "Bestätigen", variant: config.danger === false ? "primary" : "danger", onClick: function (button) {
-            button.disabled = true;
-            finish(true);
-            close();
-            if (typeof config.onConfirm === "function") {
-              try { config.onConfirm(); } catch (error) { console.error("Bestätigungsaktion fehlgeschlagen:", error); }
-            }
-          } }
-        ]
-      });
-      if (!opened) { finish(false); return; }
-      const message = byId("fibGlobalModalBody")?.querySelector(".fib-confirm-message");
-      if (message) message.textContent = String(config.message || "Möchtest du fortfahren?");
+    if (decisionDialog) return Promise.resolve(inputMode ? null : false);
+    return new Promise(resolve => {
+      const dialog = document.createElement("dialog");
+      dialog.className = "lspd-decision-dialog";
+      dialog.setAttribute("aria-labelledby","lspdDecisionTitle");
+      const form = document.createElement("form");
+      form.className = "fib-global-modal";
+      const head = document.createElement("div"); head.className = "fib-global-modal-header";
+      const title = document.createElement("h2"); title.id="lspdDecisionTitle";title.className="fib-global-modal-title";title.textContent=config.title || (inputMode?"Eingabe":"Aktion bestätigen");head.append(title);
+      const body=document.createElement("div");body.className="fib-global-modal-body";
+      const message=document.createElement("label");message.className="fib-confirm-message";message.textContent=String(config.message||"Möchtest Du fortfahren?");body.append(message);
+      let input;
+      if(inputMode){input=document.createElement("textarea");input.id="lspdDecisionInput";input.rows=3;input.maxLength=Number(config.maxLength)||2000;input.value=String(config.defaultValue??"");message.htmlFor=input.id;body.append(input);}
+      const footer=document.createElement("div");footer.className="fib-global-modal-footer";
+      const cancel=document.createElement("button");cancel.type="button";cancel.className="fib-modal-button";cancel.textContent=config.cancelText||"Abbrechen";
+      const submit=document.createElement("button");submit.type="submit";submit.className="fib-modal-button "+(config.danger?"danger":"primary");submit.textContent=config.confirmText||"Bestätigen";
+      footer.append(cancel,submit);form.append(head,body,footer);dialog.append(form);
+      let settled=false;const previous=document.activeElement;
+      const finish=value=>{if(settled)return;settled=true;decisionDialog=null;dialog.remove();if(previous?.isConnected){try{previous.focus({preventScroll:true});}catch(_){}}resolve(value);};
+      decisionDialog={dialog,cancel:()=>finish(inputMode?null:false)};
+      cancel.onclick=decisionDialog.cancel;
+      dialog.addEventListener("cancel",e=>{e.preventDefault();decisionDialog?.cancel();});
+      dialog.addEventListener("close",()=>finish(inputMode?null:false));
+      form.onsubmit=e=>{e.preventDefault();finish(inputMode?input.value:true);if(typeof config.onConfirm==="function")config.onConfirm();};
+      document.body.append(dialog);
+      try{dialog.showModal();(input||cancel).focus();}catch(e){decisionDialog?.cancel();window.FIB_MDT_NOTIFICATIONS?.error("Dialog nicht verfügbar","Bitte erneut versuchen.");}
     });
   }
+  function confirm(options){return decision(options,false);}
+  function promptInput(options){return decision(options,true);}
+  window.addEventListener("fib-mdt:session-cleared",()=>decisionDialog?.cancel());
+  window.addEventListener("fib-mdt:session-invalid",()=>decisionDialog?.cancel());
+  window.addEventListener("pagehide",()=>decisionDialog?.cancel());
 
   function close() {
     window.FIB_MDT_SELECTS?.close();
@@ -8057,7 +7945,7 @@ const NAVIGATION = [
   });
 
   document.addEventListener("keydown", function (event) {
-    if (event.key === "Escape") {
+    if (event.key === "Escape" && !decisionDialog) {
       const overlay = byId("fibGlobalModalOverlay");
       if (overlay && overlay.classList.contains("open")) close();
     }
@@ -8066,6 +7954,7 @@ const NAVIGATION = [
   window.FIB_MDT_MODAL = Object.freeze({
     open: open,
     confirm: confirm,
+    prompt: promptInput,
     close: close,
     setBody: setBody,
     setFooterButtons: setFooterButtons,
@@ -8112,9 +8001,10 @@ const NAVIGATION = [
   window.__fibPageLifecycle = {
     on(target, type, listener, options) {
       if (!target || typeof target.addEventListener !== "function") return listener;
-      target.addEventListener(type, listener, options);
-      addCleanup(() => target.removeEventListener(type, listener, options));
-      return listener;
+      const handler=type==="fib-mdt:refresh-request"||type==="fib-mdt:data-changed"?function(event){if(document.visibilityState==="visible")return listener.call(this,event);}:listener;
+      target.addEventListener(type, handler, options);
+      addCleanup(() => target.removeEventListener(type, handler, options));
+      return handler;
     },
     interval(callback, ms, ...args) {
       const id = window.setInterval(callback, ms, ...args);
@@ -8143,7 +8033,7 @@ const NAVIGATION = [
     document.addEventListener(type, function () { lastInteraction = Date.now(); }, true);
   });
   function safeToRefresh() {
-    if (document.getElementById("lspdPageGuide")?.open || window.FIB_MDT_SELECTS?.isOpen()) return false;
+    if (document.querySelector(".lspd-decision-dialog[open]") || document.getElementById("lspdPageGuide")?.open || window.FIB_MDT_SELECTS?.isOpen()) return false;
     const modal = document.getElementById("fibGlobalModalOverlay");
     if (modal && modal.classList.contains("open")) return false;
     if (Date.now() - lastInteraction < 5000) return false;
@@ -8162,7 +8052,7 @@ const NAVIGATION = [
 })();
 </script>
 
-<script src="/js/select-manager.js?v=90.3.2"></script>
+<script src="/js/select-manager.js?v=91"></script>
 
   <!-- =====================================================
        TEMPORÄRE EXTERNE AKTENANSICHT
@@ -8181,13 +8071,13 @@ const NAVIGATION = [
     </div>
   </div>
 
-  <script src="/js/autofill-guard.js?v=90.3.2" defer></script>
+  <script src="/js/autofill-guard.js?v=91" defer></script>
 
 
 
 
 
-<script src="/js/duty-controller.js?v=90.3.2" defer></script>
+<script src="/js/duty-controller.js?v=91" defer></script>
 
 
 <script>
@@ -8210,15 +8100,15 @@ const NAVIGATION = [
 })();</script>
 
 <aside id="fibNotificationPanel" hidden aria-label="Benachrichtigungen"><header><strong>Benachrichtigungen</strong><button type="button" id="fibNotificationClose" aria-label="Schließen">×</button></header><div class="fib-notice-tools"><span id="fibNotificationSummary">Wird geladen …</span><button type="button" id="fibNotificationReadAll">Alle als gelesen</button></div><div id="fibNotificationList" aria-live="polite"></div></aside>
-<script src="/js/notification-center.js?v=90.3.2" defer></script>
+<script src="/js/notification-center.js?v=91" defer></script>
 <dialog id="lspdPageGuide" aria-labelledby="lspdGuideTitle" aria-describedby="lspdGuideIntro">
   <div class="guide-head"><div><span class="guide-kicker">LSPD MDT · Kurzanleitung</span><h2 id="lspdGuideTitle"></h2></div><button type="button" class="guide-close" id="lspdGuideClose" aria-label="Kurzanleitung schließen">×</button></div>
   <div class="guide-content"><p id="lspdGuideIntro"></p><ol id="lspdGuideSteps"></ol><section id="lspdGuideAdmin" hidden><h3>Zusätzliche Verwaltungsfunktionen</h3><ul id="lspdGuideOptional"></ul></section></div>
   <div class="guide-footer"><p>Du kannst die Anleitung jederzeit über das Fragezeichen neben dem Seitentitel erneut öffnen.</p><button type="button" id="lspdGuideDone">Verstanden</button></div>
 </dialog>
-<script src="/js/page-guide.js?v=90.3.2" defer></script>
-<link rel="stylesheet" href="/lspd-quick-access.css?v=90.3.2">
-<script src="/js/quick-access-v86.js?v=90.3.2" defer></script>
+<script src="/js/page-guide.js?v=91" defer></script>
+<link rel="stylesheet" href="/lspd-quick-access.css?v=91">
+<script src="/js/quick-access-v86.js?v=91" defer></script>
 </body>
 
 </html>
