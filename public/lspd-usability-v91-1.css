@@ -1,0 +1,35 @@
+/* Shared spacing, semantic status, keyboard focus and account-local preferences. */
+:root{--ux-surface:var(--l89-bg-141a22,#fff);--ux-panel:var(--l89-bg-171d22,#f4f7fa);--ux-line:var(--l89-line-44515e,#dae2eb);--ux-text:var(--l89-fg-d9e2ed,#172536);--ux-muted:var(--l89-fg-b6c1cd,#526577);--ux-accent:var(--l89-fg-8cc4ff,#2267a3)}
+:root[data-lspd-theme=dark]{color-scheme:dark;--ux-accent:#9ccfff}
+:is(.lspd-unsaved-status,.lspd-ux-helper,.lspd-ux-results,.lspd-ux-task-list)[hidden],.lspd-ux-helper [hidden]{display:none!important}
+:where(button,a,input,textarea,select,[tabindex]):focus-visible{outline:2px solid #408ccc!important;outline-offset:3px}
+.lspd-unsaved-status{color:#8f4e04;font-size:12px;font-weight:650;margin-inline-end:auto;align-self:center}
+[data-lspd-theme=dark] .lspd-unsaved-status{color:#f7ca82}
+.lspd-ux-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 0;border-bottom:1px solid var(--ux-line)}
+.lspd-ux-row span{display:grid;gap:3px;color:var(--ux-text)}.lspd-ux-row small{color:var(--ux-muted);font-weight:400}.lspd-ux-row input[type=checkbox]{accent-color:#287cbb;width:20px;height:20px;flex-shrink:0}
+.lspd-ux-row select{min-width:160px}.lspd-ux-settings .profile-button{margin-top:12px}
+.lspd-ux-actions,.lspd-ux-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.lspd-ux-tools label{display:grid;gap:4px;min-width:120px;color:var(--ux-muted);font-size:12px;font-weight:600}
+.lspd-ux-tools input,.lspd-ux-tools select{min-height:36px;border:1px solid var(--ux-line);background:var(--ux-surface);color:var(--ux-text);border-radius:7px;padding:7px 10px}
+.lspd-ux-tools button,.lspd-ux-actions button,.lspd-ux-link{border:1px solid var(--ux-line);border-radius:7px;background:var(--ux-surface);color:var(--ux-text);min-height:32px;padding:7px 11px;font:inherit;cursor:pointer}
+.lspd-ux-tools button:hover,.lspd-ux-actions button:hover,.lspd-ux-link:hover{border-color:var(--ux-accent);color:var(--ux-accent)}
+.lspd-ux-tools button[aria-pressed=true]{color:var(--ux-accent);border-color:var(--ux-accent)}
+.lspd-ux-helper{padding:10px 12px;border:1px solid var(--ux-line);border-radius:8px;background:var(--ux-panel);color:var(--ux-text);margin:8px 0}
+.lspd-ux-helper p{margin:4px 0;color:var(--ux-muted);font-size:12px}
+.lspd-ux-results{display:grid;gap:6px;max-height:210px;overflow:auto;margin-top:8px}
+.lspd-ux-results button{text-align:left;display:block;width:100%;word-break:break-word}
+.lspd-ux-task-list{display:grid;gap:8px}
+.lspd-ux-task-list button{display:flex;justify-content:space-between;text-align:left;gap:8px;width:100%;align-items:center;line-height:1.4;padding:10px 12px}
+.lspd-ux-task-list button span:first-child{min-width:0;overflow-wrap:anywhere}.lspd-ux-task-list small{display:block;color:var(--ux-muted);font-size:11px}
+.lspd-ux-notice-tabs{display:flex;gap:6px;padding:8px 12px;flex-wrap:wrap;border-bottom:1px solid var(--ux-line)}
+.lspd-ux-notice-tabs button{font-size:12px;min-height:30px}
+#patrolsList .dispatch-group{scroll-margin:10px}.dispatch-card-updated{box-shadow:inset 3px 0 #3386c5;animation:lspdPatrolChange 2s ease-out}
+@keyframes lspdPatrolChange{from{background:rgba(51,134,197,.16)}to{background:transparent}}
+[data-mdt-compact] :is(#patrolsList .dispatch-group,#agentsList .agent-card,#fibDashboard .dashboard-quick-action){gap:4px}
+[data-mdt-compact] #patrolsList .dispatch-row,[data-patrol-compact] #patrolsList .dispatch-row{padding-top:5px!important;padding-bottom:5px!important;min-height:38px!important}
+[data-mdt-compact] :is(.records-table,.wanted-table,.agents-table) :is(td,th){padding-top:6px!important;padding-bottom:6px!important}
+[data-mdt-reduce-motion] *,[data-mdt-reduce-motion] *::before,[data-mdt-reduce-motion] *::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+@media(prefers-reduced-motion:reduce){.dispatch-card-updated{animation:none}}
+@media(max-width:850px){.lspd-ux-tools{align-items:stretch}.lspd-ux-tools label{flex:1 1 145px}.lspd-ux-row{align-items:flex-start}}
+
+[data-lspd-theme=dark] #fibGlobalModalBody select{color-scheme:dark!important}
