@@ -22,3 +22,10 @@
 #pageContainer .dispatch-staffing-action.primary{background:var(--lspd-navy-800);border-color:var(--lspd-gold);color:white}
 
 #pageContainer .dispatch-staffing-callsign{font-size:11px;color:var(--lspd-muted);line-height:1.2}
+
+/* V91.1 status: same surface and typography in light and dark mode. */
+#pageContainer .dispatch-live-status{display:inline-flex;align-items:center;gap:7px;margin-top:8px;padding:5px 9px;border:1px solid var(--lspd-line-strong);border-radius:6px;color:var(--lspd-muted);font:650 12px/1.35 system-ui,sans-serif;background:var(--lspd-surface-2)}
+#pageContainer .dispatch-live-status::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+#pageContainer .dispatch-live-status[data-state=live]{color:var(--lspd-success,#16824c)}
+#pageContainer .dispatch-live-status[data-state=fallback]{color:var(--lspd-warning,#b47613)}
+#pageContainer .dispatch-live-status[data-state=error]{color:var(--lspd-danger,#b83232)}
