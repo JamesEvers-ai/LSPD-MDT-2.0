@@ -4,11 +4,11 @@
   const guides = {
     dashboard: ['Dein Einstieg in den Dienstbetrieb.', [
       ['Lageüberblick', 'Die Kennzahlen zeigen den aktuellen Stand der für dich freigegebenen Bereiche. Klicke auf eine Kennzahl, um zum jeweiligen Modul zu gelangen.'],
-      ['Schnellzugriffe', 'Öffne häufig benötigte Funktionen direkt über die Kacheln oder die linke Seitenleiste.'],
+      ['Schnellzugriffe', 'Mit Strg + K findest du Seiten, freigegebene Inhalte und Schnellaktionen. Im Dashboard siehst du deine Favoriten und Benachrichtigungen.'],
       ['Globaler Dienststatus', 'In der oberen Leiste kannst du deine Dienstauswahl treffen. Über die Glocke erreichst du deine Benachrichtigungen.']]],
     patrols: ['Hier siehst du die aktuell besetzten Streifeneinheiten.', [
       ['Dienst antreten', 'Wähle oben Status, Ten Code, Einsatzort und Fahrzeug aus und gehe in Dienst.'],
-      ['Streifenübersicht', 'Gruppiere die Streifen nach Callsign oder Status. Die Liste synchronisiert sich automatisch.'],
+      ['Streifenübersicht', 'Gruppiere und filtere nach Callsign, Status und Abteilung. Die Leitstelle zeigt Live-Verbindung oder Polling-Fallback an.'],
       ['Besatzung', 'Über den Plus-Button kannst du einer verfügbaren Streife beitreten. Zum Ändern deiner Dienstangaben nutzt du die obere Leiste.']],
       [['dispatch.briefing.manage', 'Leitstellenbriefing', 'Über Bearbeiten kannst du die wichtigen Informationen rechts formatieren und speichern.']]],
     announcements: ['Hier findest du dienstliche Mitteilungen.', [
@@ -86,7 +86,7 @@
     records: ['Ermittlungsakten, Berichte und interne Akten.', [
       ['Aktenart auswählen', 'Die Registerkarten zeigen nur die Aktenarten, für die du freigeschaltet bist.'],
       ['Akten finden', 'Suche nach Titel, Betreff oder Aktenzeichen und nutze die Seitennavigation.'],
-      ['Bearbeitung', 'Öffne eine Akte. Verfügbare Bearbeitungs-, Archivierungs- und Freigabeaktionen richten sich nach deinen Rechten.']]],
+      ['Bearbeitung', 'Öffne eine Akte. Vorlagen und Gesetzes-/BOLO-Verweise lassen sich im Editor einfügen. Unbeabsichtigte Klicks außerhalb des Editors verwerfen keine Eingaben; Strg + Enter speichert.']]],
     fines: ['Tatbestände, Geldstrafen und Wanteds nachschlagen.', [
       ['Tatbestand finden', 'Suche nach Paragraph, Vergehen, Gesetzbuch oder weiteren Angaben. Prüfe Geldstrafe, Wanteds und Hinweise.'],
       ['Tatbestand kopieren', 'Öffne Kopieren am rechten Tabellenrand, ergänze erforderliche Zusätze und kontrolliere die Vorschau.'],
@@ -196,7 +196,7 @@
     context = ctx;
     button.hidden = false;
     button.title = 'Kurzanleitung: ' + ctx.title;
-    if (!seen(ctx.account).has(ctx.pageId)) open();
+    if (window.LSPDUX?.get().autoGuide!==false&&!seen(ctx.account).has(ctx.pageId)) open();
   }
   button.addEventListener('click', open);
   done.addEventListener('click', dismiss);

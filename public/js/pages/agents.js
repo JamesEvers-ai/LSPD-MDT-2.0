@@ -564,10 +564,17 @@
         bindDepartmentTabs();
 
 
-        loadAgents();
+        if(!quickPersonnelTarget())loadAgents();
 
     }
 
+    function quickPersonnelTarget(){
+        const t=window.LSPDQuick86?.takeTarget("officers");if(!t?.id||!canViewOfficers())return false;
+        state.viewMode="active";state.departmentFilter=state.rankFilter="all";syncPersonnelFilters();
+        const input=$("agentsSearchInput");if(input)input.value=String(t.filter||"");
+        loadAgents().then(()=>{if(mounted()&&!ownModal())openPersonnelFile(t.id);});return true;
+    }
+    window.__fibPageLifecycle.on(window,"lspd:quick-target",quickPersonnelTarget);
 
     /*
      * Die Page wird dynamisch in den DOM geladen.
@@ -1572,6 +1579,8 @@
 
         if (!agent || !ownModal()) return;
 
+        if(state.bundleLoaded)window.LSPDQuick86?.remember("officers",{id:String(agent.id||agent.userId),title:agent.name||agent.username,filter:agent.name,detail:[agent.serviceNumber,agent.callSign].filter(Boolean).join(" · ")});
+
         const name =
             String(
                 getValue(
@@ -1717,6 +1726,9 @@
 
 
         body.insertAdjacentHTML("afterbegin",overviewHTML());
+        const overview=body.querySelector(".agents-file-overview");
+        if(overview){const values=[["ID",agent.id||agent.userId],["Dienstnummer",agent.serviceNumber],["Callsign",agent.callSign]];const box=document.createElement("div");box.className="lspd-ux-actions";for(const [label,value] of values){if(!value)continue;const b=document.createElement("button");b.type="button";b.className="lspd-ux-link";b.textContent=label+" kopieren";b.onclick=async()=>{try{await navigator.clipboard.writeText(String(value));showAgentSuccess(label+" kopiert.");}catch{showAgentError("Kopieren nicht möglich. Bitte den Wert markieren.");}};box.append(b);}overview.append(box);}
+
         const tabs=body.querySelector('.agents-personnel-tabs');
         if(tabs){const layout=document.createElement('div');layout.className='agents-file-layout88';const pane=document.createElement('div');pane.className='agents-file-pane88';const rest=[...body.children].filter(x=>x!==tabs&&!x.classList.contains('agents-file-overview'));layout.append(tabs,pane);pane.append(...rest);body.append(layout);}
         if(body.querySelector(".agents-file-pane88"))body.querySelector(".agents-file-pane88").scrollTop=savedScroll;
@@ -1733,6 +1745,7 @@
         const saveButton=body.querySelector('#agentSavePersonalButton, #agentDepartmentWorkspaceSave');
         const footer=$("fibGlobalModalFooter");
         if(saveButton&&footer){saveButton.className="fib-modal-button primary";saveButton.dataset.fibModalCustom="true";footer.insertBefore(saveButton,$("fibGlobalModalSave"));}
+        window.FIB_MDT_MODAL.resetDirty();
 
     }
 
@@ -1830,10 +1843,11 @@
 
     function bindPersonnelTabEvents() {
         const body=$("fibGlobalModalBody");if(!body)return;
-        body.querySelectorAll("[data-personnel-tab]").forEach(button=>button.onclick=event=>{
+        body.querySelectorAll("[data-personnel-tab]").forEach(button=>button.onclick=async event=>{
             if(!ownModal()||state.bundleLoading)return;event.preventDefault();
             const tab=button.dataset.personnelTab||"personal";if(tab===state.modalTab)return;
-            state.modalTab=tab;renderPersonnelModal(true);
+            const selected=state.selectedAgent,previous=state.modalTab;if(!await window.FIB_MDT_MODAL.allowDiscard()||!ownModal()||state.selectedAgent!==selected||state.modalTab!==previous)return;
+            state.modalTab=tab;renderPersonnelModal(true);window.FIB_MDT_MODAL.resetDirty();
         });
     }
 

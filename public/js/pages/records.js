@@ -485,8 +485,11 @@
       saveText: saveText || "Speichern",
       onSave: saveModal,
       modalClass: "records",
-      focus: false
+      isBusy:()=>state.busy,
+      focus: false,
+      onClose:()=>{state.modalRequestId++;state.modalMode=null;state.currentRecord=null;state.modalType=null;state.busy=false;}
     });
+    if(showSave)window.LSPDRecordWorkflow?.mount(modal.getBody(),{getType:()=>state.modalType,token,can});
   }
 
   function openModalLoading(title, subtitle, message) {
@@ -524,6 +527,7 @@
 
   function setBusy(busy, label) {
     state.busy = !!busy;
+    const body=getGlobalModal()?.getBody();if(body){body.inert=!!busy;body.setAttribute("aria-busy",String(!!busy));}
     const save = getGlobalModal()?.getSaveButton();
     if (!save) return;
     save.disabled = !!busy;
@@ -583,27 +587,28 @@
         </div>
 
         <div class="records-form-group full">
-          <label class="records-form-label">Titel</label>
+          <label class="records-form-label" for="recordTitle">Titel</label>
           <input id="recordTitle" class="records-form-input" maxlength="160" placeholder="Bezeichnung des Vorgangs">
         </div>
 
         <div class="records-form-group">
-          <label class="records-form-label">Betreff</label>
+          <label class="records-form-label" for="recordSubject">Betreff</label>
           <input id="recordSubject" class="records-form-input" maxlength="160" placeholder="Person, Organisation oder Vorgang">
         </div>
 
         <div class="records-form-group">
-          <label class="records-form-label">Status</label>
+          <label class="records-form-label" for="recordStatus">Status</label>
           <select id="recordStatus" class="records-form-select">${statusOptions("open")}</select>
         </div>
 
         <div class="records-form-group full">
-          <label class="records-form-label">Kurzfassung</label>
+          <label class="records-form-label" for="recordSummary">Kurzfassung</label>
           <input id="recordSummary" class="records-form-input" maxlength="500" placeholder="Kurze Zusammenfassung für die Listenansicht">
         </div>
 
         <div class="records-form-group full">
-          <label class="records-form-label">Akteninhalt</label>
+          <label class="records-form-label" for="recordContent">Akteninhalt</label>
+          <div class="lspd-ux-helper" data-record-tools data-mdt-no-dirty></div>
           <div class="records-rich-toolbar" aria-label="Textformatierung">
             <button type="button" data-mdt-format="bold" data-target="recordContent" title="Fett"><strong>B</strong></button>
             <button type="button" data-mdt-format="italic" data-target="recordContent" title="Kursiv"><em>I</em></button>
@@ -640,27 +645,28 @@
         </div>
 
         <div class="records-form-group full">
-          <label class="records-form-label">Titel</label>
+          <label class="records-form-label" for="recordTitle">Titel</label>
           <input id="recordTitle" class="records-form-input" maxlength="160" value="${escapeAttr(record.title || "")}">
         </div>
 
         <div class="records-form-group">
-          <label class="records-form-label">Betreff</label>
+          <label class="records-form-label" for="recordSubject">Betreff</label>
           <input id="recordSubject" class="records-form-input" maxlength="160" value="${escapeAttr(record.subject || "")}">
         </div>
 
         <div class="records-form-group">
-          <label class="records-form-label">Status</label>
+          <label class="records-form-label" for="recordStatus">Status</label>
           <select id="recordStatus" class="records-form-select">${statusOptions(record.status)}</select>
         </div>
 
         <div class="records-form-group full">
-          <label class="records-form-label">Kurzfassung</label>
+          <label class="records-form-label" for="recordSummary">Kurzfassung</label>
           <input id="recordSummary" class="records-form-input" maxlength="500" value="${escapeAttr(record.summary || "")}">
         </div>
 
         <div class="records-form-group full">
-          <label class="records-form-label">Akteninhalt</label>
+          <label class="records-form-label" for="recordContent">Akteninhalt</label>
+          <div class="lspd-ux-helper" data-record-tools data-mdt-no-dirty></div>
           <div class="records-rich-toolbar" aria-label="Textformatierung">
             <button type="button" data-mdt-format="bold" data-target="recordContent" title="Fett"><strong>B</strong></button>
             <button type="button" data-mdt-format="italic" data-target="recordContent" title="Kursiv"><em>I</em></button>
@@ -719,8 +725,8 @@
     );
   }
 
-  function openEditModal(recordId) {
-    const record = state.records.find(function (item) {
+  function openEditModal(recordId, providedRecord=null) {
+    const record = (providedRecord&&String(providedRecord.id)===String(recordId)?providedRecord:null) || state.records.find(function (item) {
       return String(item.id) === String(recordId);
     });
 
@@ -859,7 +865,7 @@
     if (record.status !== "archived" && can(type.edit)) {
       addAction("Bearbeiten", "", function () {
         closeModal();
-        openEditModal(record.id);
+        openEditModal(record.id,record);
       });
 
       addAction("Archivieren", "", function () {
@@ -896,6 +902,7 @@
     CloudApi.run
       .withSuccessHandler(function (record) {
         if(!modalRequestValid(detailRequest))return;
+        window.LSPDQuick86?.remember("records",{id:String(record.id),title:record.title,filter:record.case_number||record.title,tab:record.type,detail:record.case_number});
         renderDetail(record);
       })
       .withFailureHandler(function (error) {
@@ -1015,6 +1022,8 @@
       .deleteRecord(token(), recordId);
   }
 
+  function quickTarget(){const t=window.LSPDQuick86?.takeTarget('records');if(!t)return false;if(t.action==='create'){openCreateModal();return false;}if(!getVisibleTabs().includes(t.tab))return false;if(state.searchTimer)clearTimeout(state.searchTimer);state.currentTab=t.tab;state.currentStatus='all';state.page=0;state.search=String(t.filter||t.title||'').slice(0,100);document.getElementById('recordsSearch').value=state.search;state.requestId++;state.pendingKey=null;buildTabs();updateToolbar();updateCreateButton();loadCurrent(true);if(t.id)openRecord(t.id);return true;}
+  life.on(window,'lspd:quick-target',quickTarget);
   function initialize() {
     if (state.initialized) {
       buildTabs();
@@ -1055,7 +1064,7 @@
     updateToolbar();
     updateCreateButton();
     window.FIB_MDT_SELECTS?.refresh?.();
-    loadCurrent(false);
+    if(!quickTarget())loadCurrent(false);
   }
 
   state.cleanup = function () {

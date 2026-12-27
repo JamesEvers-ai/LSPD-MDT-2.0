@@ -531,7 +531,7 @@
         state.permissions = (config && config.permissions) || state.permissions;
         const createButton = $("wantedNewButton");
         if (createButton) createButton.style.display = state.permissions.create ? "" : "none";
-        loadWanted(true);
+        if(!quickWantedTarget())loadWanted(true);
       })
       .withFailureHandler(function(error) {
         showTableError(error && error.message ? error.message : "Die BOLO-Berechtigungen konnten nicht geladen werden.");
@@ -540,16 +540,17 @@
   }
 
   let detailEpoch=0;
-  async function fetchDetail(id){
-    if(!state.data.some(row=>String(row.id)===String(id)))return null;
+  async function fetchDetail(id,direct=false){
+    if(!direct&&!state.data.some(row=>String(row.id)===String(id)))return null;
     const serial=++detailEpoch,mount=$("wantedActiveBody"),t=token();
     try{
       const data=await window.runServer("getWantedEntry",t,id);
       return serial===detailEpoch&&mount===$("wantedActiveBody")&&t===token()?cleanRow(data):null;
     }catch(error){if(serial===detailEpoch&&mount===$("wantedActiveBody"))showModalError("BOLO konnte nicht geladen werden",error.message);return null;}
   }
-  async function openDetail(id){
-    const row=await fetchDetail(id);if(!row)return;
+  async function openDetail(id,direct=false){
+    const row=await fetchDetail(id,direct);if(!row)return;
+    window.LSPDQuick86?.remember("wanted",{id:String(row.id),title:row.name,filter:row.name,detail:identifier(row)});
     const fields=[["Art",typeLabel(row.type)],["Kennung",identifier(row)],["Alias / Fahrzeug",secondary(row)],["Status",expired(row)?"Abgelaufen":statusConfig(row.status).label],["Gefährlichkeit",dangerConfig(row.danger_level).label],["Bewaffnet",row.armed?"Ja":"Nein"],["Zuletzt gesehen",row.last_seen],["Gültig bis",row.expires_on],["Grund",row.reason],["Beschreibung",row.description],["Interne Anmerkungen",row.notes]];
     let link="";try{const u=new URL(row.image_url);if(u.protocol==="https:")link='<a target="_blank" rel="noopener noreferrer" href="'+escapeHtml(u.href)+'">Bild öffnen (extern)</a>';}catch{}
     modal().open({title:row.name,subtitle:"BOLO · Detailansicht",body:'<div class="bolo-detail">'+fields.filter(x=>x[1]).map(([k,v])=>'<section><strong>'+escapeHtml(k)+'</strong><div>'+escapeHtml(v)+'</div></section>').join('')+link+'</div>',saveVisible:false,modalClass:"agents"});
@@ -717,6 +718,7 @@
         { label: "BOLO erstellen", variant: "primary", onClick: saveModal }
       ],
       keepCancelButton: false,
+      isBusy:()=>!!state.modalBusy,
       focus: false
     });
 
@@ -744,6 +746,7 @@
         { label: "Speichern", variant: "primary", onClick: saveModal }
       ],
       keepCancelButton: false,
+      isBusy:()=>!!state.modalBusy,
       focus: false
     });
 
@@ -797,6 +800,7 @@
     const sameForm=()=>formNode?.isConnected&&$("wantedFieldName")===formNode&&$("wantedActiveBody")===mount;
     const busyButton = button || state.modalButton || getSaveButton();
     state.modalBusy=true;
+    const modalBody=modal()?.getBody();if(modalBody){modalBody.inert=true;modalBody.setAttribute("aria-busy","true");}
     state.modalButton = busyButton || null;
 
     if (busyButton && modal()?.setButtonLoading) {
@@ -813,6 +817,7 @@
     const failure = function(errorObj) {
       state.modalBusy=false;
       if(!sameForm())return;
+      if(modalBody){modalBody.inert=false;modalBody.setAttribute("aria-busy","false");}
       if (busyButton && modal()?.setButtonLoading) {
         modal().setButtonLoading(busyButton, false, mode === "create" ? "BOLO erstellen" : "Speichern");
       }
@@ -886,6 +891,14 @@
     return true;
   }
 
+  function quickWantedTarget(){
+    const t=window.LSPDQuick86?.takeTarget("wanted");if(!t)return false;
+    if(t.action==="create"){openCreateModal();return false;}
+    if(!t.id||!state.permissions.view)return false;
+    if(t.filter){state.search=t.filter;const input=$("wantedSearch");if(input)input.value=t.filter;}
+    loadWanted(false);openDetail(t.id,true);return true;
+  }
+  window.__fibPageLifecycle.on(window,"lspd:quick-target",()=>{if(state.config)quickWantedTarget();});
   function setup() {
     const newButton = $("wantedNewButton");
     if (newButton) newButton.addEventListener("click", openCreateModal);

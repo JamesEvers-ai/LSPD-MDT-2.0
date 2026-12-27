@@ -12,7 +12,7 @@
         patrolDataPromise: null,
         patrolUsersPromise: null,
         patrolFilters: {
-            group: "status"
+            group: "status",search:"",status:"",department:"",compact:false
         },
         briefingRow: null,
         canManageBriefing: false,
@@ -299,8 +299,11 @@
         state.briefingRow=row;
         if(!editor||editor.hidden)renderDispatchBriefing();
     }
+    let changedPatrols=new Set();
+    function updateDataStamp(){const n=document.getElementById("patrolUpdated91");if(n)n.textContent="Stand "+new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit",second:"2-digit"});}
     function applyLiveData(data){
-        if(!active)return;
+        if(!active)return;updateDataStamp();
+        if(!data.full&&state.patrolDataLoaded)changedPatrols=new Set(data.ids.map(String));
         if(data.full||data.ids.length){
             let next;
             if(data.full)next=data.patrols;
@@ -441,7 +444,7 @@
                     if(!active||(liveController&&!liveController.isLegacy())){state.patrolDataPromise=null;setLoading(false);resolve([]);return;}
                     const normalized = Array.isArray(data) ? data : [];
 
-                    state.patrolData = normalized;
+                    state.patrolData = normalized;updateDataStamp();
                     state.patrolDataLoaded = true;
                     cache.data = normalized;
                     cache.timestamp = Date.now();
@@ -546,13 +549,35 @@
         return fetchPatrols(true);
     }
 
+    function patrolDepartments(p){return [...new Set((p.members||[]).flatMap(m=>[m.department,m.unit]).filter(Boolean).map(String))];}
+    function patrolStatus(p){return String(p.tenCode||p.ten_code||p.status||"");}
+    function patrolMatches(p){
+        const f=state.patrolFilters,query=f.search.toLocaleLowerCase("de");
+        return (!f.status||patrolStatus(p)===f.status)&&(!f.department||patrolDepartments(p).includes(f.department))&&(!query||[p.callsign,p.location,p.activity,p.vehicleType,p.vehicle_type,...(p.members||[]).flatMap(m=>[m.name,m.callSign,m.serviceNumber])].filter(Boolean).join(" ").toLocaleLowerCase("de").includes(query));
+    }
+    function syncPatrolOptions(){
+        if(window.FIB_MDT_SELECTS?.isOpen())return;
+        const options=(id,values,current,label)=>{const el=document.getElementById(id);if(!el)return;const next=[...new Set(values.filter(Boolean).concat(current?[current]:[]))].sort((a,b)=>a.localeCompare(b,"de",{numeric:true}));if(JSON.stringify(next)===JSON.stringify([...el.options].slice(1).map(o=>o.value)))return;el.replaceChildren();for(const v of ["",...next]){const o=document.createElement("option");o.value=v;o.textContent=v||label;el.append(o);}el.value=current;window.FIB_MDT_SELECTS?.refresh(el.parentElement);};
+        options("patrolStatus91",state.patrolData.map(patrolStatus),state.patrolFilters.status,"Alle Status");
+        options("patrolDepartment91",state.patrolData.flatMap(patrolDepartments),state.patrolFilters.department,"Alle Abteilungen");
+    }
+    function bindPatrolFilters(){
+        const f=state.patrolFilters,search=document.getElementById("patrolSearch91"),status=document.getElementById("patrolStatus91"),department=document.getElementById("patrolDepartment91"),compact=document.getElementById("patrolCompact91"),reset=document.getElementById("patrolReset91"),container=document.querySelector(".patrols-page");
+        if(!search||!status||!department||!compact||!reset)return;
+        search.oninput=()=>{f.search=search.value.trim();renderPatrols();};
+        status.onchange=()=>{f.status=status.value;renderPatrols();};department.onchange=()=>{f.department=department.value;renderPatrols();};
+        compact.onclick=()=>{f.compact=!f.compact;compact.setAttribute("aria-pressed",String(f.compact));container?.toggleAttribute("data-patrol-compact",f.compact);};
+        reset.onclick=()=>{f.search=f.status=f.department="";search.value=status.value=department.value="";window.FIB_MDT_SELECTS?.refresh();renderPatrols();};
+    }
     function renderPatrols() {
         const container = document.getElementById("patrolsList");
         if (!container) return;
 
-        updateCount();
-
-        const filtered = state.patrolData.slice();
+        updateCount();syncPatrolOptions();
+        const active=document.activeElement,focused=container.contains(active)?{id:active.closest(".dispatch-row")?.dataset.patrolId,action:active.hasAttribute("data-patrol-action")?"edit":active.hasAttribute("data-patrol-join")?"join":"crew"}:null;
+        const scroll=container.scrollTop;
+        const filtered = state.patrolData.filter(patrolMatches);
+        const count=document.getElementById("patrolCount");if(count&&filtered.length!==state.patrolData.length)count.textContent=filtered.length+" von "+state.patrolData.length+" Streifen";
 
         if (!filtered.length) {
             container.innerHTML = `
@@ -562,7 +587,7 @@
                     </div>
                     <div class="patrol-empty-title">Keine Streifen gefunden</div>
                     <div class="patrol-empty-text">
-                        Aktuell ist keine aktive Streifeneinheit eingetragen.
+                        ${state.patrolData.length?"Keine Streife entspricht den gewählten Filtern.":"Aktuell ist keine aktive Streifeneinheit eingetragen."}
                     </div>
                 </div>
             `;
@@ -610,6 +635,9 @@
 
                 container.appendChild(group);
             });
+        container.scrollTop=scroll;
+        if(focused?.id){const card=[...container.querySelectorAll(".dispatch-row")].find(x=>x.dataset.patrolId===focused.id);const el=card?.querySelector(focused.action==="edit"?"[data-patrol-action]":focused.action==="join"?"[data-patrol-join]":".dispatch-crew");if(el&&!el.disabled)el.focus({preventScroll:true});}
+        changedPatrols.clear();
     }
 
     function abbreviateRank(rank) {
@@ -631,7 +659,7 @@
     }
     function createPatrolCard(patrol) {
         const card=document.createElement("article");
-        card.className="dispatch-row";
+        card.className="dispatch-row";card.dataset.patrolId=String(patrol.id);if(changedPatrols.has(String(patrol.id)))card.classList.add("dispatch-card-updated");
         const members=Array.isArray(patrol.members)?patrol.members:[];
         const statusValue=String(patrol.tenCode||patrol.ten_code||patrol.status||"—");
         const patrolActivity=String(patrol.activity||"—");
@@ -1188,7 +1216,7 @@
         const briefingCancel = document.getElementById("dispatchBriefingCancel");
         if (briefingCancel && !briefingCancel.dataset.bound) {
             briefingCancel.dataset.bound = "true";
-            briefingCancel.addEventListener("click", function () { briefingConflict=false;renderDispatchBriefing(); });
+            briefingCancel.addEventListener("click", async function () {if(state.briefingSaving)return;const input=document.getElementById("dispatchBriefingInput");if(String(input?.value||"")!==String(state.briefingRow?.description||"")&&!await window.FIB_MDT_MODAL.confirm({title:"Briefing verwerfen?",message:"Die ungespeicherten Änderungen am Briefing gehen verloren.",cancelText:"Weiter bearbeiten",confirmText:"Verwerfen",danger:true}))return;briefingConflict=false;renderDispatchBriefing(); });
         }
         const briefingSave = document.getElementById("dispatchBriefingSave");
         if (briefingSave && !briefingSave.dataset.bound) {
@@ -1244,7 +1272,8 @@
             "_" +
             Math.random().toString(36).slice(2);
 
-        state.mounted = true;
+        state.mounted = true;bindPatrolFilters();
+        window.LSPDUX?.registerEditor(()=>{const editor=document.getElementById("dispatchBriefingEditor"),input=document.getElementById("dispatchBriefingInput");return {busy:state.briefingSaving,dirty:!!editor&&!editor.hidden&&String(input?.value||"")!==String(state.briefingRow?.description||"")};});
 
         if (!hasPatrolPermission(PATROL_PERMISSIONS.view)) {
             const status=document.getElementById("dispatchLiveStatus");if(status){status.dataset.state="error";status.textContent="Kein Zugriff";}

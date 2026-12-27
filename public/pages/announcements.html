@@ -112,6 +112,7 @@
   var date = function (value) { if (!value) return "Ohne Zeitangabe"; var d = new Date(value); return Number.isNaN(d.getTime()) ? "Ohne Zeitangabe" : d.toLocaleString("de-DE",{dateStyle:"medium",timeStyle:"short"}); };
   if (window.MDTRichText) window.MDTRichText.attachToolbar(root);
 
+  let selectedQuickId=null;
   function render() {
     var q=$("annSearch").value.trim().toLowerCase(),f=$("annFilter").value;
     var important=r=>r.metadata?.priority==="important";
@@ -126,6 +127,7 @@
         '<div class="lspd-announcement-body mdt-rich-content">' + renderRich(r.description || "") + '</div>' + (policy?.actions(r,canManage)||'') +
         '<div class="lspd-confirm" data-ann-confirm="' + esc(r.id) + '"><span>Bekanntmachung wirklich löschen?</span><button class="lspd-btn danger" data-ann-confirm-yes="' + esc(r.id) + '">Ja, löschen</button><button class="lspd-btn" data-ann-confirm-no="' + esc(r.id) + '">Abbrechen</button></div></article>';
     }).join("") : '<div class="lspd-announcement-empty">Es sind noch keine Bekanntmachungen vorhanden.</div>';
+    if(selectedQuickId){const target=[...root.querySelectorAll("[data-ann-id]")].find(x=>x.dataset.annId===selectedQuickId);if(target){target.setAttribute("tabindex","-1");target.focus({preventScroll:true});target.scrollIntoView({block:"nearest"});selectedQuickId=null;}}
   }
   async function load() {
     if(loading)return;loading=true;
@@ -208,7 +210,7 @@
   });
   window.__fibPageLifecycle.on(window,"fib-mdt:refresh-request",function(){if(root.isConnected&&!saving&&!$("annEditor").classList.contains("is-open"))load();});
   window.__fibPageLifecycle.on(window,"fib-mdt:data-changed",function(e){if(root.isConnected&&!saving&&!$("annEditor").classList.contains("is-open")&&/ModuleItem/.test(e.detail?.method||""))load();});
-  function quickTarget(){const t=window.LSPDQuick86?.takeTarget('announcements');if(!t)return;$('annSearch').value=t.filter||t.title;$('annFilter').value='';render();}
+  function quickTarget(){const t=window.LSPDQuick86?.takeTarget('announcements');if(!t)return;selectedQuickId=t.id||null;$('annSearch').value=t.notification?'':(t.filter||t.title||'');$('annFilter').value='';render();}
   window.__fibPageLifecycle.on(window,'lspd:quick-target',quickTarget);quickTarget();load();
 })();
 </script>
