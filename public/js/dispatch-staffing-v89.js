@@ -2,9 +2,9 @@
  'use strict';
  const roles=[['dispatch','Dispatch'],['negotiation_1','Verhandlung 1'],['negotiation_2','Verhandlung 2'],['tactical_lead','EL Taktik'],['pursuit_lead','EL Verfolgung'],['incident_lead','Gesamt-EL']];
  let refreshCurrent=()=>{};
- function mount(root,lifecycle,getToken){
+ function mount(root,lifecycle,getToken,{managed=false}={}){
   if(!root)return;
-  let alive=true,model=null,loading=false,saving=false,editing=null,loadSerial=0;
+  let alive=true,model=null,loading=false,saving=false,editing=null,loadSerial=0,pendingModel=null;
   const notify=(kind,message)=>window.FIB_MDT_NOTIFICATIONS?.[kind]?.('Leitstellenbesetzung',message);
   const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
   const head=el('div','dispatch-staffing-heading');head.append(el('strong','','Leitstellenbesetzung'));const meta=el('small','','Wird geladen …');head.append(meta);
@@ -18,19 +18,24 @@
    grid.replaceChildren();
    for(const [role,label] of roles){const slot=model.slots[role];const b=button('',()=>open(role,label),'dispatch-staffing-slot');b.dataset.role=role;b.classList.toggle('is-dispatch',role==='dispatch');b.classList.toggle('is-assigned',!!slot);b.disabled=saving||!canEdit(role);b.setAttribute('aria-label',`${label}: ${slot?.name||'Nicht besetzt'}`);b.setAttribute('aria-expanded',String(editing?.role===role));b.append(el('span','dispatch-staffing-label',label),el('span','dispatch-staffing-name',slot?slot.name+(slot.available?'':' · inaktiv'):'Nicht besetzt'));if(slot?.callSign)b.append(el('small','dispatch-staffing-callsign',slot.callSign));grid.append(b);}
   }
+  function applySnapshot(data){
+   if(!alive||!data)return;
+   if(saving){if(!pendingModel||Number(data.version)>=Number(pendingModel.version))pendingModel=data;return;}
+   if(model&&Number(data.version)<Number(model.version))return;
+   if(editing&&data.version!==editing.version){close();notify('info','Die Besetzung wurde geändert. Bitte erneut auswählen.');}
+   const changed=!model||JSON.stringify(data)!==JSON.stringify(model);model=data;notice.textContent='';if(changed)render();
+  }
   async function refresh(){
    if(!alive||loading||saving||document.visibilityState!=='visible')return;loading=true;const serial=++loadSerial;
-   try{const data=await window.runServer('getDispatchStaffing',getToken());if(!alive||serial!==loadSerial)return;
-    if(editing&&data.version!==editing.version){close();notify('info','Die Besetzung wurde geändert. Bitte erneut auswählen.');}
-    const changed=!model||JSON.stringify(data)!==JSON.stringify(model);model=data;notice.textContent='';if(changed)render();
-   }catch(e){if(!alive)return;notice.textContent=e.message||'Besetzung konnte nicht geladen werden.';if(!model)meta.textContent='Nicht verfügbar';else{model=null;close();grid.replaceChildren();} }
+   try{const data=await window.runServer('getDispatchStaffing',getToken());if(!alive||serial!==loadSerial)return;applySnapshot(data);
+   }catch(e){if(!alive||serial!==loadSerial)return;notice.textContent=e.message||'Besetzung konnte nicht geladen werden.';if(!model)meta.textContent='Nicht verfügbar';else{model=null;close();grid.replaceChildren();} }
    finally{loading=false;}
   }
   async function save(role,userId,version){
-   if(saving||!alive)return;let needsRefresh=true;saving=true;++loadSerial;render();for(const b of editor.querySelectorAll('button,select'))b.disabled=true;
-   try{const data=await window.runServer('setDispatchStaffing',getToken(),{role,userId,version});if(!alive)return;model=data;needsRefresh=false;close();notify('success',userId?'Position erfolgreich besetzt.':'Position freigegeben.');}
-   catch(e){if(!alive)return;notify('error',e.message||'Besetzung konnte nicht gespeichert werden.');if(e.status===409||e.status===403)close();}
-   finally{saving=false;if(alive){render();for(const b of editor.querySelectorAll('button,select'))b.disabled=false;if(needsRefresh)refresh();}}
+   if(saving||!alive)return;let needsRefresh=true;saving=true;const serial=++loadSerial;render();for(const b of editor.querySelectorAll('button,select'))b.disabled=true;
+   try{const data=await window.runServer('setDispatchStaffing',getToken(),{role,userId,version});if(!alive||serial!==loadSerial)return;model=data;needsRefresh=false;close();notify('success',userId?'Position erfolgreich besetzt.':'Position freigegeben.');}
+   catch(e){if(!alive||serial!==loadSerial)return;notify('error',e.message||'Besetzung konnte nicht gespeichert werden.');if(e.status===409||e.status===403)close();}
+   finally{if(alive&&serial===loadSerial){saving=false;render();for(const b of editor.querySelectorAll('button,select'))b.disabled=false;if(pendingModel){const next=pendingModel;pendingModel=null;applySnapshot(next);}if(needsRefresh){if(managed)window.LSPDDispatchLive?.request(false,true);else refresh();}}}
   }
   async function open(role,label){
    if(!model||!canEdit(role)||saving)return;if(editing?.role===role){close();render();return;}
@@ -49,8 +54,9 @@
   }
   // Server explicitly provides the authenticated account ID, never inferred from names.
   function currentId(){return model.viewerId;}
-  refreshCurrent=refresh;refresh();const timer=setInterval(()=>{if(document.visibilityState==='visible')refresh();},30000);
-  lifecycle?.addCleanup(()=>{alive=false;clearInterval(timer);if(refreshCurrent===refresh)refreshCurrent=()=>{};});
+  refreshCurrent=refresh;let timer=null;if(!managed){refresh();timer=setInterval(()=>{if(document.visibilityState==='visible')refresh();},30000);}
+  lifecycle?.addCleanup(()=>{alive=false;if(timer!==null)clearInterval(timer);if(refreshCurrent===refresh)refreshCurrent=()=>{};});
+  return {apply:applySnapshot,refresh,clear:()=>{++loadSerial;saving=false;model=null;pendingModel=null;close();grid.replaceChildren();meta.textContent='Kein Zugriff';}};
  }
  window.LSPDDispatchStaffing={mount,refresh:()=>refreshCurrent()};
 })();

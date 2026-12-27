@@ -26,6 +26,8 @@
     window.__FIB_MDT_PATROLS__ = state;
     let active = true;
     let pendingRefresh = false;
+    let liveController=null,staffingController=null;
+    let briefingConflict=false,briefingDeferred=false;
     window.__fibPageLifecycle.addCleanup(()=>{active=false;});
 
     const PATROL_PERMISSIONS = Object.freeze({
@@ -283,6 +285,52 @@
         setBriefingEditor(false);
     }
 
+    function acceptBriefing(row,canManage){
+        state.canManageBriefing=!!canManage;
+        if(state.briefingSaving){briefingDeferred=true;return;}
+        const editor=document.getElementById("dispatchBriefingEditor");
+        const changed=String(row?.id||"")!==String(state.briefingRow?.id||"")||String(row?.updated_at||row?.updatedAt||"")!==String(state.briefingRow?.updated_at||state.briefingRow?.updatedAt||"");
+        if(editor&&!editor.hidden&&changed){
+            briefingConflict=true;
+            const meta=document.getElementById("dispatchBriefingMeta");
+            if(meta)meta.textContent="Eine neuere Fassung liegt vor. Eingabe bleibt erhalten; bitte kopieren, abbrechen und neu bearbeiten.";
+            state.briefingRow=row;return;
+        }
+        state.briefingRow=row;
+        if(!editor||editor.hidden)renderDispatchBriefing();
+    }
+    function applyLiveData(data){
+        if(!active)return;
+        if(data.full||data.ids.length){
+            let next;
+            if(data.full)next=data.patrols;
+            else{
+                const changed=new Set(data.ids.map(String));
+                next=state.patrolData.filter(p=>!changed.has(String(p.id))).concat(data.patrols);
+            }
+            // Stable order makes unchanged full snapshots cheap to render.
+            next.sort((a,b)=>String(b.updated_at||"").localeCompare(String(a.updated_at||""))||String(b.created_at||"").localeCompare(String(a.created_at||""))||String(a.id).localeCompare(String(b.id)));
+            const differs=JSON.stringify(next)!==JSON.stringify(state.patrolData)||!state.patrolDataLoaded;
+            state.patrolData=next;state.patrolDataLoaded=true;
+            window.fibCache.patrols.data=next;window.fibCache.patrols.timestamp=Date.now();
+            if(differs){state.patrolUsersLoaded=false;window.fibCache.patrolUsers.timestamp=0;setLoading(false);renderPatrols();}
+        }
+        if(data.staffing)staffingController?.apply(data.staffing);
+        if(Object.hasOwn(data,"briefing"))acceptBriefing(data.briefing,data.canManageBriefing);
+        else if(state.canManageBriefing!==!!data.canManageBriefing){state.canManageBriefing=!!data.canManageBriefing;if(document.getElementById("dispatchBriefingEditor")?.hidden)renderDispatchBriefing();}
+        window.FIBDuty?.adoptLive(data);
+    }
+    function legacyRefresh(){
+        if(!active||document.visibilityState!=="visible")return;
+        window.FIBDuty?.refreshLegacy();
+        staffingController?.refresh();
+        if(!state.briefingSaving&&document.getElementById("dispatchBriefingEditor")?.hidden)loadDispatchBriefing();
+    }
+    function clearLiveAccess(){
+        if(!active)return;
+        state.patrolData=[];state.patrolDataLoaded=false;window.fibCache.patrols.data=null;
+        staffingController?.clear();state.briefingRow=null;state.canManageBriefing=false;renderDispatchBriefing();renderAccessDenied();
+    }
     async function loadDispatchBriefing() {
         if (!active || state.briefingLoading) return;
         state.briefingLoading = true;
@@ -291,15 +339,15 @@
                 new Promise((resolve, reject) => { CloudApi.run.withSuccessHandler(resolve).withFailureHandler(reject).getMyPermissions(getToken()); }),
                 new Promise((resolve, reject) => { CloudApi.run.withSuccessHandler(resolve).withFailureHandler(reject).getModuleItems(getToken(), "dispatchbriefing"); })
             ]);
-            if (!active) return;
+            if (!active || (liveController&&!liveController.isLegacy())) return;
             const permissionList = permissions && Array.isArray(permissions.permissions) ? permissions.permissions : [];
             state.canManageBriefing = !!permissions?.master || ((permissionList.includes("*") || permissionList.includes(PATROL_PERMISSIONS.dispatchBriefingManage)) && (!(permissions.departmentScopedPermissions || []).includes(PATROL_PERMISSIONS.dispatchBriefingManage) || (permissions.departmentPermissions || []).includes(PATROL_PERMISSIONS.dispatchBriefingManage)));
-            state.briefingRow = Array.isArray(rows) && rows.length ? rows.slice().sort(function (a, b) {
+            const row = Array.isArray(rows) && rows.length ? rows.slice().sort(function (a, b) {
                 return String(b.updated_at || b.updatedAt || b.created_at || b.createdAt || "").localeCompare(String(a.updated_at || a.updatedAt || a.created_at || a.createdAt || ""));
             })[0] : null;
-            renderDispatchBriefing();
+            acceptBriefing(row,state.canManageBriefing);
         } catch (error) {
-            if (!active) return;
+            if (!active || (liveController&&!liveController.isLegacy())) return;
             state.canManageBriefing = false;
             state.briefingRow = null;
             const meta = document.getElementById("dispatchBriefingMeta");
@@ -312,10 +360,11 @@
 
     async function saveDispatchBriefing() {
         if (!state.canManageBriefing || state.briefingSaving) return;
+        if(briefingConflict){showError("Die Leitstelleninformation wurde inzwischen geändert. Bitte Eingabe sichern, abbrechen und neu bearbeiten.");return;}
         const input = document.getElementById("dispatchBriefingInput");
         const saveButton = document.getElementById("dispatchBriefingSave");
-        const payload = { title: "Leitstelleninformationen", description: String(input?.value || "").trim(), status: "active", metadata: { entry_type: "dispatch_briefing", application: "lspd" } };
-        state.briefingSaving = true;
+        const payload = { title: "Leitstelleninformationen", expectedUpdatedAt:state.briefingRow?.updated_at||state.briefingRow?.updatedAt||"", description: String(input?.value || "").trim(), status: "active", metadata: { entry_type: "dispatch_briefing", application: "lspd" } };
+        state.briefingSaving = true;briefingDeferred=false;
         if (saveButton) saveButton.disabled = true;
         try {
             const saved = await new Promise((resolve, reject) => {
@@ -323,16 +372,18 @@
                 if (state.briefingRow?.id) runner.updateModuleItem(getToken(), "dispatchbriefing", state.briefingRow.id, payload);
                 else runner.createModuleItem(getToken(), "dispatchbriefing", payload);
             });
-            if (!active) return;
+            if (!active || !state.canManageBriefing) return;
             if (!saved?.id) throw new Error("Speicherung konnte nicht bestätigt werden.");
             state.briefingRow = saved;
             renderDispatchBriefing();
             showSuccess("Leitstelleninformationen gespeichert.");
         } catch (error) {
+            if(error?.status===409)briefingConflict=true;
             showError(error?.message || "Leitstelleninformationen konnten nicht gespeichert werden.");
         } finally {
             state.briefingSaving = false;
             if (saveButton) saveButton.disabled = false;
+            liveController?.request(briefingDeferred||briefingConflict,true);briefingDeferred=false;
         }
     }
 
@@ -387,7 +438,7 @@
         state.patrolDataPromise = new Promise(function (resolve, reject) {
             CloudApi.run
                 .withSuccessHandler(function (data) {
-                    if(!active){state.patrolDataPromise=null;resolve([]);return;}
+                    if(!active||(liveController&&!liveController.isLegacy())){state.patrolDataPromise=null;setLoading(false);resolve([]);return;}
                     const normalized = Array.isArray(data) ? data : [];
 
                     state.patrolData = normalized;
@@ -1122,7 +1173,7 @@
 
         if (refreshButton && !refreshButton.dataset.bound) {
             refreshButton.dataset.bound = "true";
-            refreshButton.addEventListener("click", ()=>{lastRevision=null;window.FIBDuty?.refresh();if(!state.briefingSaving&&document.getElementById("dispatchBriefingEditor")?.hidden)loadDispatchBriefing();});
+            refreshButton.addEventListener("click", ()=>{lastRevision=null;if(liveController)liveController.request(true);else legacyRefresh();});
         }
 
         const briefingEdit = document.getElementById("dispatchBriefingEdit");
@@ -1130,14 +1181,14 @@
             briefingEdit.dataset.bound = "true";
             briefingEdit.addEventListener("click", function () {
                 if (!state.canManageBriefing) return;
-                setBriefingEditor(true);
+                briefingConflict=false;setBriefingEditor(true);
                 document.getElementById("dispatchBriefingInput")?.focus();
             });
         }
         const briefingCancel = document.getElementById("dispatchBriefingCancel");
         if (briefingCancel && !briefingCancel.dataset.bound) {
             briefingCancel.dataset.bound = "true";
-            briefingCancel.addEventListener("click", function () { renderDispatchBriefing(); });
+            briefingCancel.addEventListener("click", function () { briefingConflict=false;renderDispatchBriefing(); });
         }
         const briefingSave = document.getElementById("dispatchBriefingSave");
         if (briefingSave && !briefingSave.dataset.bound) {
@@ -1196,6 +1247,7 @@
         state.mounted = true;
 
         if (!hasPatrolPermission(PATROL_PERMISSIONS.view)) {
+            const status=document.getElementById("dispatchLiveStatus");if(status){status.dataset.state="error";status.textContent="Kein Zugriff";}
             applyPermissionUI();
             renderAccessDenied();
             state.initialized = true;
@@ -1205,11 +1257,10 @@
         applyPermissionUI();
         loadConfiguredTenCodes().then(()=>{if(active&&state.patrolDataLoaded)renderPatrols();});
         bindStaticEvents();
-        loadDispatchBriefing();
-        // First load starts with a revision snapshot, then loads the list. A change
-        // during the fetch remains detectable by the next revision check.
-        window.FIBDuty?.refresh();
-        
+        const root=document.getElementById("patrolsList");
+        staffingController=window.LSPDDispatchStaffing?.mount(document.getElementById("dispatchStaffing89"),window.__fibPageLifecycle,getToken,{managed:true});
+        liveController=window.LSPDDispatchLive?.mount({root,status:document.getElementById("dispatchLiveStatus"),lifecycle:window.__fibPageLifecycle,getToken,canView:()=>hasPatrolPermission(PATROL_PERMISSIONS.view),apply:applyLiveData,legacyRefresh,denied:clearLiveAccess});
+        if(!liveController)legacyRefresh();
 
         state.initialized = true;
     }
@@ -1217,7 +1268,7 @@
     window.initializePatrols = initializePatrols;
     let lastRevision=null, wantedRevision=null, polling=false;
     async function applyRevision(snapshot){
-        if(!active||!hasPatrolPermission(PATROL_PERMISSIONS.view)||!document.getElementById("patrolsList")||typeof snapshot?.revision!=="string")return;
+        if(!active||(liveController&&!liveController.isLegacy())||!hasPatrolPermission(PATROL_PERMISSIONS.view)||!document.getElementById("patrolsList")||typeof snapshot?.revision!=="string")return;
         wantedRevision=snapshot.revision;
         if(polling)return;
         polling=true;
@@ -1225,7 +1276,7 @@
             while(active&&wantedRevision!==lastRevision){
                 const target=wantedRevision;
                 if(state.patrolDataPromise)await state.patrolDataPromise;
-                if(!active)return;
+                if(!active||(liveController&&!liveController.isLegacy()))return;
                 await fetchPatrols(true);
                 lastRevision=target;
             }
@@ -1235,7 +1286,11 @@
     window.__fibPageLifecycle.on(window,"fib-mdt:patrol-sync",event=>applyRevision(event.detail));
     window.__fibPageLifecycle.on(window,"fib-mdt:data-changed",event=>{
         if(!active||!hasPatrolPermission(PATROL_PERMISSIONS.view))return;
-        if(/ModuleItem/.test(event.detail?.method||"")&&!state.briefingSaving&&document.getElementById("dispatchBriefingEditor")?.hidden)loadDispatchBriefing();
+        const method=event.detail?.method||"";
+        if(/Patrol|OwnDuty|startDuty|DispatchStaffing|ModuleItem|PersonnelDepartment|PersonnelProfile/.test(method)){
+            if(liveController)liveController.request(false,true);
+            else if(/ModuleItem/.test(method)&&!state.briefingSaving&&document.getElementById("dispatchBriefingEditor")?.hidden)loadDispatchBriefing();
+        }
     });
 
 })();

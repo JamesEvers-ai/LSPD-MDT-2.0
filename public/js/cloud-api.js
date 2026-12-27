@@ -18,7 +18,7 @@
   let cacheEpoch = 0;
   const inflightReads = new Map();
   const LIVE_OR_AUTH_READS = new Set([
-    "getInternalFineCases", "getInternalSanctionsOverview", "getLaws", "getLaw", "getLawHistory", "getLawVersion", "getDispatchStaffing", "getDispatchStaffingOptions", "getGlobalSearch", "getDocumentDistributionOptions", "getDocumentAcknowledgements", "getWorkspaceLeadership", "getWorkspaceDevelopment", "getCommandCenter", "getApiDiagnostics", "getCurrentUser", "getSessionInfo", "getMyPermissions", "getPatrols", "getPatrolRevision", "getOwnDuty", "getPatrolSync",
+    "getInternalFineCases", "getInternalSanctionsOverview", "getLaws", "getLaw", "getLawHistory", "getLawVersion", "getDispatchLiveData", "getDispatchStaffing", "getDispatchStaffingOptions", "getGlobalSearch", "getDocumentDistributionOptions", "getDocumentAcknowledgements", "getWorkspaceLeadership", "getWorkspaceDevelopment", "getCommandCenter", "getApiDiagnostics", "getCurrentUser", "getSessionInfo", "getMyPermissions", "getPatrols", "getPatrolRevision", "getOwnDuty", "getPatrolSync",
     "getDashboardStats", "getDashboardStatistics", "getActivePatrols",
     "getLivePatrols", "getCurrentSession", "getNotifications", "getDutyHistory", "getWorkspace", "getApplications", "getApplicationTypes", "getRegulations", "getRegulation", "getRegulationHistory", "getRegulationVersion",
     "getWarrantStatistics", "getRecords", "getRecord", "getRecordShares", "getEquipmentCatalog", "getEquipmentSpecialAccess", "getVacationRequests", "getFinanceAccess", "getBonusData", "getAccountingData", "getPersonnelFileBundle", "getPersonnelHistory", "getPersonnelBadgeData", "getPersonnelAssistant"
@@ -53,7 +53,7 @@
     if(templateCache.has(filename)) return templateCache.get(filename);
     if(templateInflight.has(filename)) return templateInflight.get(filename);
     const task=(async()=>{
-      const response=await fetch(`/pages/${filename}?v=91`,{credentials:"same-origin",cache:"no-cache",headers:{Accept:"text/html"}});
+      const response=await fetch(`/pages/${filename}?v=91.1`,{credentials:"same-origin",cache:"no-cache",headers:{Accept:"text/html"}});
       const body=await response.text();
       if(!response.ok) throw err({message:body||`Seite ${filename} konnte nicht geladen werden.`},response.status);
       if(!body.trim()) throw new Error(`Die Seitendatei ${filename} ist leer.`);
@@ -96,7 +96,11 @@
     const requestCacheEpoch = cacheEpoch;
     const route=authRoutes[method]?`/api/auth/${authRoutes[method]}`:(/^academy/.test(method)?`/api/academy`:`/api/legacy/${encodeURIComponent(method)}`);
     const requestTask=(async()=>{
+      const controller=method==="getDispatchLiveData"&&typeof AbortController==="function"?new AbortController():null;
+      const deadline=controller?setTimeout(()=>controller.abort(),15000):null;
+      try{
       const response=await fetch(route,{
+        ...(controller?{signal:controller.signal}:{}),
         method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json",Accept:"application/json"},
         body:JSON.stringify(/^academy/.test(method)?{method,args,token}:{args,token})
       });
@@ -104,6 +108,7 @@
       if(!response.ok){const error=err(payload,response.status);error.method=method;error.route=route;if(response.status>=500)console.error("[LSPD MDT] API-Serverfehler",{method,route,status:response.status,code:error.code||null,requestId:error.requestId||null});if(protectedCall&&isSessionError(error))invalidateSession(token);throw error;}
       if(protectedCall&&getToken()!==token)throw sessionError();
       return payload;
+      }finally{if(deadline!==null)clearTimeout(deadline);}
     })();
     if(key) inflightReads.set(key,requestTask);
     let payload;

@@ -62,12 +62,18 @@
   function reset(){onDuty=false;ready=false;callSign='';patrolCallSign='';state={location:'',activity:'',vehicle:'',tenCode:options.tenCode[0]||'10-1'};update();}
   // Single global sync loop. A mounted dispatch page consumes its revision event;
   // no second polling loop or cached live response is required.
-  async function sync(force=false){
+  async function sync(force=false, legacy=false){
     const t=window.__fibSessionReady===false?'':token(), dispatch=!!document.getElementById('patrolsList');
     if(t!==session){session=t;generation++;configPromise=null;lastSync=0;profileSyncAt=0;syncing=false;saving=false;pendingSync=false;reset();}
     if(document.visibilityState!=='visible')return;
     if(t&&!configPromise)loadConfig().catch(error=>{if(t===token()&&error.status!==401&&error.status!==403)console.warn(error);});
     if(!t||typeof window.runServer!=='function')return;
+    // On the Dispatch page the live controller owns all automatic data reads.
+    // The global topbar adopts the same snapshot; only V91 fallback bypasses it.
+    if(dispatch&&!legacy&&window.LSPDDispatchLive?.manages()){
+      if(force)window.LSPDDispatchLive.request(false,true);
+      return;
+    }
     if(saving||syncing){if(force)pendingSync=true;return;}
     
     const interval=30000;
@@ -82,7 +88,7 @@
       ready=true;adopt(result.patrol);
       if(typeof result.revision==='string')window.dispatchEvent(new CustomEvent('fib-mdt:patrol-sync',{detail:{revision:result.revision,count:result.count}}));
     }catch(error){if(g===generation&&t===token()){if(error.status===401||error.status===403){reset();}else console.warn('Dienststatus:',error);}}
-    finally{if(g===generation){syncing=false;if(pendingSync&&!saving){pendingSync=false;sync(true);}}}
+    finally{if(g===generation){syncing=false;if(pendingSync&&!saving){pendingSync=false;sync(true,legacy);}}}
   }
   async function mutate(method,detail){
     if(saving||!ready||!token())return;
@@ -164,5 +170,14 @@
   window.addEventListener("fib-mdt:session-ready",()=>sync(true));
   window.addEventListener("fib-mdt:session-cleared",()=>{close();sync(true);});
   window.fibGetPatrolDutyConfig=loadConfig;
-  window.FIBDuty={refresh:()=>sync(true)};
+  window.FIBDuty={
+    refresh:()=>sync(true),
+    refreshLegacy:()=>sync(true,true),
+    adoptLive(result){
+      if(document.visibilityState!=='visible'||!token()||token()!==session||saving||!window.LSPDDispatchLive?.manages())return;
+      generation++;syncing=false;pendingSync=false;dispatchMode=true;lastSync=Date.now();
+      if(Object.hasOwn(result,'callSign')){callSign=String(result.callSign||'');profileSyncAt=lastSync;}
+      ready=true;adopt(result.ownPatrol);
+    }
+  };
 })();
