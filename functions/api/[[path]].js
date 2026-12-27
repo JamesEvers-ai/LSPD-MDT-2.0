@@ -895,11 +895,12 @@ async function dashboardStatistics(env,au,token,force=false){
  return value;
 }
 // Notifications: visibility is computed on the server, including department permissions.
-async function notificationFeed(env,au){
+async function notificationFeed(env,au,actions=false){
  const categories=Object.entries({vacations:"vacations.view",bonuses:"bonuses.view",training:"officers.view",announcements:"announcements.view",regulations:"regulations.view",applications:"applications.view",academy:"academy.view"}).filter(([,perm])=>effectivePermission(au,perm)).map(([key])=>key);
  if(au.master)categories.push("registration");
  categories.push("personnel");
- const uid=String(au.user.id), select="id,recipient_id,category,title,message,page,created_at,available_at,document_type,document_id,document_revision", order="available_at.desc,id.desc";
+ const extended=env.LSPD_UX_NOTICES_V91_1==="true";if(extended)categories.push("sanctions");
+ const uid=String(au.user.id), select="id,recipient_id,category,title,message,page,created_at,available_at,document_type,document_id,document_revision"+(extended?",target_id,action_required":""), order="available_at.desc,id.desc";
  const sharedCategories=categories.filter(c=>c==="announcements"||c==="registration"||c==="regulations");
  const privateCategories=categories.filter(c=>!sharedCategories.includes(c));
  const [own,shared]=await Promise.all([
@@ -907,11 +908,11 @@ async function notificationFeed(env,au){
   sharedCategories.length?db(env,"fib_notifications",{query:{select,available_at:"lte."+new Date().toISOString(),recipient_id:"is.null",category:sharedCategories.length===1?`eq.${sharedCategories[0]}`:`in.(${sharedCategories.join(",")})`,order,limit:"100"}}):[]
  ]);
  const combined=[...(own||[]),...(shared||[])].filter(r=>!r.document_type||!r.available_at||Date.parse(r.available_at)<=Date.now());
- return (await filterDocumentNotices(env,combined,au)).sort((a,b)=>String(b.document_type?b.available_at:b.created_at).localeCompare(String(a.document_type?a.available_at:a.created_at))||String(b.id).localeCompare(String(a.id))).slice(0,100);
+ return (await filterDocumentNotices(env,combined,au,{actions})).sort((a,b)=>String(b.document_type?b.available_at:b.created_at).localeCompare(String(a.document_type?a.available_at:a.created_at))||String(b.id).localeCompare(String(a.id))).slice(0,100);
 }
 async function notificationDispatch(method,args,env,token){
  if(!["getNotifications","markNotificationsRead"].includes(method))return undefined;
- const au=await authz(env,token), uid=String(au.user.id), rows=await notificationFeed(env,au);
+ const au=await authz(env,token), uid=String(au.user.id), rows=await notificationFeed(env,au,method==="getNotifications");
  if(method==="markNotificationsRead"){
   const requested=Array.isArray(args[1])?new Set(args[1].map(String)):new Set();
   const ids=rows.filter(r=>requested.has(String(r.id))).map(r=>r.id);
@@ -920,7 +921,7 @@ async function notificationDispatch(method,args,env,token){
  }
  const receipts=rows.length?await db(env,"fib_notification_reads",{query:{select:"notification_id",user_id:`eq.${uid}`,notification_id:`in.(${rows.map(r=>r.id).join(",")})`}}):[];
  const seen=new Set((receipts||[]).map(r=>String(r.notification_id)));
- const items=rows.map(({recipient_id,document_type,document_id,document_revision,available_at,...r})=>({...r,created_at:document_type?available_at:r.created_at,read:seen.has(String(r.id))}));
+ const items=rows.map(({recipient_id,document_type,document_id,document_revision,available_at,target_id,action_required,_documentAction,...r})=>({...r,created_at:document_type?available_at:r.created_at,read:seen.has(String(r.id)),actionRequired:document_type?_documentAction===true:action_required===true,targetId:document_type?document_id:target_id||null}));
  return {items,unread:items.filter(r=>!r.read).length};
 }
 const BOLO_LIST_COLUMNS="id,type,name,alias,person_id,plate,vehicle_model,vehicle_color,reason,armed,danger_level,last_seen,wanted_since,captured_at,status,created_by_name,updated_by_name,created_at,updated_at,expires_on";
@@ -1725,7 +1726,7 @@ export async function onRequest({request,env}){
   if(url.pathname.startsWith("/api/legacy/")){if(request.method!=="POST")return bad("Methode nicht erlaubt.",405);const p=await readJson(request);const method=decodeURIComponent(url.pathname.slice("/api/legacy/".length));const callArgs=Array.isArray(p.args)?p.args:[];const result=await dispatch(method,callArgs,env,bearer(request,p));return json(result);}
   if(url.pathname==="/api/health") {
    if(request.method!=="GET")return bad("Methode nicht erlaubt.",405);
-   if(url.searchParams.get("deep")!=="1")return json({ok:true,service:"LSPD MDT API",version:"91.1"});
+   if(url.searchParams.get("deep")!=="1")return json({ok:true,service:"LSPD MDT API",version:"91.1.1"});
    await requireDiagnosticsMaster(env,bearer(request,{}));
    const report=await schemaDiagnostics(env,url.searchParams.get("offset")??0);
    return json({...report,scope:"batch",ok:report.failed.length===0},report.failed.length?503:200);

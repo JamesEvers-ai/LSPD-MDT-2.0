@@ -36,6 +36,11 @@ export async function searchMDT(env,token,options={},recordTypes=()=>[]){
   const items=(users||[]).flatMap(u=>{const p=byId.get(String(u.id))||{};return matches(terms,u.name,u.username,p.service_number,p.call_sign)?[result('officers',u,u.name||u.username,[p.service_number,p.call_sign].filter(Boolean).join(' · '),u.name||u.username)]:[];});
   return {items,limited:(users||[]).length>=200||(people||[]).length>=200};
  });
+ add('wanted','wanted.view',async()=>{
+  const rows=await db(env,'fib_wanted',{query:{select:'id,name,alias,plate,person_id,vehicle_model,status,expires_on',order:'updated_at.desc,id.asc',limit:'200'}})||[];
+  const items=rows.filter(r=>matches(terms,r.name,r.alias,r.plate,r.person_id,r.vehicle_model)).map(r=>result('wanted',r,r.name,[r.plate,r.person_id,r.vehicle_model].filter(Boolean).join(' · '),r.name||r.plate));
+  return {items,limited:rows.length>=200};
+ });
  const types=recordTypes(au);
  if(types.length)add('records','records.view',async()=>{
   const rows=await db(env,'fib_records',{query:{select:'id,case_number,type,title,status',type:`in.(${types.join(',')})`,status:'in.(open,in_progress,closed)',order:'updated_at.desc,id.asc',limit:'200'}})||[];

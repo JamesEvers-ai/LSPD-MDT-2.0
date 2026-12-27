@@ -62,12 +62,16 @@ export async function documentDispatch(method,args,env,token){
  await db(env,'lspd_document_acknowledgements',{method:'POST',body:{document_type:type,document_id:row.id,revision:rev,user_id:String(au.user.id),user_name:au.user.name||''},prefer:'resolution=ignore-duplicates,return=minimal'});return {success:true};
 }
 // Shared notification rows contain no document content; always re-check current visibility and revision.
-export async function filterDocumentNotices(env,rows,au){
- const ctx=audienceContext(env,au),allowed=new Set();
+export async function filterDocumentNotices(env,rows,au,{actions=false}={}){
+ const ctx=audienceContext(env,au),allowed=new Set(),pending=new Set();
  for(const [type,t] of Object.entries(types)){
   const ids=[...new Set(rows.filter(r=>r.document_type===type&&safeId(r.document_id)).map(r=>r.document_id))];if(!ids.length||!effectivePermission(au,t.view))continue;
   const docs=await db(env,t.table,{query:{select:'id,status,'+distributionColumns,id:`in.(${ids.join(',')})`,limit:String(ids.length)}})||[];
-  for(const row of docs)if(await documentVisible(row,type,ctx))allowed.add(type+':'+row.id+':'+revision(row));
+  const visible=[];for(const row of docs)if(await documentVisible(row,type,ctx)){visible.push(row);allowed.add(type+':'+row.id+':'+revision(row));}
+  if(actions){
+   try{for(const r of await documentAcknowledgements(env,type,visible,ctx))if(r.acknowledgement?.required&&!r.acknowledgement.at)pending.add(type+':'+r.id+':'+revision(r));}
+   catch(e){console.warn('Dokumentenaufgaben konnten nicht vollständig geprüft werden.',e?.code||'FETCH_FAILED');}
+  }
  }
- return rows.filter(r=>!r.document_type||allowed.has(r.document_type+':'+r.document_id+':'+r.document_revision));
+ return rows.filter(r=>!r.document_type||allowed.has(r.document_type+':'+r.document_id+':'+r.document_revision)).map(r=>r.document_type?{...r,_documentAction:pending.has(r.document_type+':'+r.document_id+':'+r.document_revision)}:r);
 }
