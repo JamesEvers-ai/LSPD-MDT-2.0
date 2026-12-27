@@ -18,6 +18,10 @@ async function snapshot(env,au,row){
  const ids=[...new Set(STAFFING_ROLES.map(k=>row[k]).filter(Boolean))];
  const filter=`in.(${ids.map(x=>JSON.stringify(String(x))).join(',')})`;
  const [people,personnel]=ids.length?await Promise.all([db(env,'users',{query:{select:'id,name,active,approved',id:filter}}),db(env,'personnel',{query:{select:'user_id,call_sign',user_id:filter}})]):[[],[]];
+ return formatDispatchStaffing(au,row,people,personnel);
+}
+export function formatDispatchStaffing(au,row,people,personnel){
+ if(!row||row.id!=='MAIN')throw recordError('Leitstellenbesetzung fehlt. Bitte Migration v89 prüfen.',503);
  const calls=new Map((personnel||[]).map(p=>[String(p.user_id),String(p.call_sign||'')]));
  const byId=new Map((people||[]).map(u=>[String(u.id),u]));
  const slots=Object.fromEntries(STAFFING_ROLES.map(k=>{

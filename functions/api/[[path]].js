@@ -1,5 +1,6 @@
+import {realtimeSettings,normalizeCursor,makeRealtimeTicket} from "../_lib/dispatch-realtime.js";
 import {lawsDispatch} from "../_lib/laws.js";
-import {dispatchStaffing} from "../_lib/dispatch-staffing.js";
+import {dispatchStaffing,formatDispatchStaffing} from "../_lib/dispatch-staffing.js";
 import {searchMDT} from "../_lib/global-search.js";
 import {documentDispatch,audienceContext,visibleDocuments,documentAcknowledgements,normalizeDistribution,filterDocumentNotices,distributionColumns} from "../_lib/document-distribution.js";
 import {commandDispatch} from "../_lib/command-center.js";
@@ -137,6 +138,19 @@ function pickPrimaryPatrolCallsign(people){
  if(list.length===1)return list[0].call;
  const numbers=list.filter(p=>p.number).sort((a,b)=>parseInt(a.number,10)-parseInt(b.number,10)||a.number.localeCompare(b.number,"de",{numeric:true}));
  return numbers.length?`Adam-${numbers[0].number}`:"";
+}
+function formatPatrols(ps,ms,us,rs,people){
+  const usersById=new Map((us||[]).map(u=>[String(u.id),u]));
+  const peopleByUserId=new Map((people||[]).map(p=>[String(p.user_id),p]));
+  const ranksById=new Map((rs||[]).map(r=>[String(r.id),r]));
+  const ranksByName=new Map((rs||[]).map(r=>[String(r.name),r]));
+  const membersByPatrol=new Map();
+  for(const m of (ms||[])){const key=String(m.patrol_id);const list=membersByPatrol.get(key);if(list)list.push(m);else membersByPatrol.set(key,[m]);}
+  return (ps||[]).map(p=>{
+   const members=(membersByPatrol.get(String(p.id))||[]).map(m=>{const u=usersById.get(String(m.user_id))||{};const person=peopleByUserId.get(String(m.user_id))||{};const r=ranksById.get(String(u.rank))||ranksByName.get(String(u.rank));return {id:u.id,name:u.name,username:u.username,rank:r?.name||u.rank||"Kein Rang",rankShortName:r?.short_name||r?.shortName||r?.name||u.rank||"Kein Rang",rankId:r?.id||u.rank,profileImage:u.profile_image||"",callSign:text(person.call_sign),serviceNumber:patrolServiceNumber(person),department:text(person.department),unit:text(person.unit),position:m.position||"Member"};});
+   const lead=members.find(m=>String(m.position||"").toLowerCase()==="lead")||members[0];
+   return {...p,callsign:pickPrimaryPatrolCallsign(members)||text(p.callsign)||text(lead?.callSign),tenCode:p.ten_code||p.status,vehicleType:p.vehicle_type,members};
+  });
 }
 function hasEffectivePatrolEdit(au){return au.master||au.permissions.includes("*")||(au.permissions.includes("patrols.edit")&&(!au.departmentScopedPermissions.includes("patrols.edit")||au.departmentPermissions.includes("patrols.edit")));}
 async function syncPatrolState(env,patrolId,actorId){
@@ -681,8 +695,8 @@ async function moduleDispatch(method,args,env,token){
   if((patch.description||"").length>20000)throw recordError("Leitstelleninformationen dürfen maximal 20.000 Zeichen enthalten.",400);
   patch.metadata={entry_type:"dispatch_briefing",application:"lspd",updated_by_name:auth.user.name};
  }
- const updateQuery={id:`eq.${itemId}`,select:itemColumns};if(moduleKey==="gangs"&&d.expectedUpdatedAt)updateQuery.updated_at=`eq.${text(d.expectedUpdatedAt)}`;
- const saved=await db(env,cfg.table,{method:"PATCH",query:updateQuery,body:patch,prefer:"return=representation"});if(moduleKey==="gangs"&&!saved?.length)throw recordError("Diese Beweisakte wurde zwischenzeitlich geändert oder gelöscht. Bitte aktualisieren.",409);if(briefing&&!saved?.length)throw recordError("Leitstelleninformation nicht mehr vorhanden. Bitte aktualisieren.",409);return normalizeModuleRow(saved?.[0]||{id:itemId,...patch});
+ const updateQuery={id:`eq.${itemId}`,select:itemColumns};if((moduleKey==="gangs"||briefing)&&d.expectedUpdatedAt)updateQuery.updated_at=`eq.${text(d.expectedUpdatedAt)}`;
+ const saved=await db(env,cfg.table,{method:"PATCH",query:updateQuery,body:patch,prefer:"return=representation"});if(moduleKey==="gangs"&&!saved?.length)throw recordError("Diese Beweisakte wurde zwischenzeitlich geändert oder gelöscht. Bitte aktualisieren.",409);if(briefing&&!saved?.length)throw recordError("Leitstelleninformation wurde inzwischen geändert oder gelöscht. Bitte aktualisieren.",409);return normalizeModuleRow(saved?.[0]||{id:itemId,...patch});
 }
 async function internalFineDispatch(method,args,env,token){
  if(!["getInternalSanctionsOverview","getInternalFineCatalog","saveInternalFineCatalogItem","deleteInternalFineCatalogItem","getInternalFinePersonnel","createInternalFineCase","getInternalFineCases","completeInternalFineCase"].includes(method))return undefined;
@@ -1241,6 +1255,24 @@ async function dispatchCore(method,args,env,token){
  }
  // One authenticated synchronization request for both the global duty bar and dispatch.
  // Dispatch snapshots reuse the same rows for the member's own patrol and the revision.
+ if(method==="getDispatchLiveData"){
+  const settings=realtimeSettings(env);
+  const d=args[1]||{},wantTicket=d.ticket===true;
+  const au=await authz(env,token,"patrols.view",{fresh:!!settings&&wantTicket});
+  if(!settings)return {enabled:false};
+  const since=normalizeCursor(d.since);
+  const raw=await rpc(env,"lspd_dispatch_snapshot_v91_1",{p_since:since,p_user:String(au.user.id)});
+  if(raw?.enabled===false)return {enabled:false};
+  if(raw?.enabled!==true||normalizeCursor(raw.revision)===null||typeof raw.full!=="boolean"||
+    !["ids","patrols","members","users","ranks","personnel"].every(k=>Array.isArray(raw[k])))throw recordError("Ungültiger Leitstellen-Datenstand.",502);
+  const result={enabled:true,revision:raw.revision,full:raw.full,ids:raw.ids,
+   patrols:formatPatrols(raw.patrols,raw.members,raw.users,raw.ranks,raw.personnel),
+   canManageBriefing:effectivePermission(au,"dispatch.briefing.manage"),ownPatrol:raw.ownPatrol??null,callSign:text(raw.callSign)};
+  if(raw.staffingChanged)result.staffing=formatDispatchStaffing(au,raw.staffing,raw.users,raw.personnel);
+  if(raw.briefingChanged)result.briefing=raw.briefing?normalizeModuleRow(raw.briefing):null;
+  if(wantTicket){try{result.ticket=await makeRealtimeTicket(env,settings,au);}catch(error){if(error.status===401)throw error;result.ticketUnavailable=true;}}
+  return result;
+ }
  if(method==="getPatrolSync"){
   const au=await authz(env,token,"patrols.view"), options=args[1]||{}, dispatch=options.dispatch===true, profile=options.profile===true;
   if(env.LSPD_EGRESS_V91==="true")return rpc(env,"lspd_patrol_sync_v91",{p_user:String(au.user.id),p_dispatch:dispatch,p_profile:profile});
@@ -1332,17 +1364,7 @@ async function dispatchCore(method,args,env,token){
    db(env,"users",{query:{select:"id,username,name,rank,active,approved,profile_image",id:`in.(${activeIds.join(",")})`}}),rankRows(env),
    db(env,"personnel",{query:{select:"user_id,call_sign,service_number,personnel_status,department,unit",user_id:`in.(${activeIds.join(",")})`}})
   ]):[[],[],[]];
-  const usersById=new Map((us||[]).map(u=>[String(u.id),u]));
-  const peopleByUserId=new Map((people||[]).map(p=>[String(p.user_id),p]));
-  const ranksById=new Map((rs||[]).map(r=>[String(r.id),r]));
-  const ranksByName=new Map((rs||[]).map(r=>[String(r.name),r]));
-  const membersByPatrol=new Map();
-  for(const m of (ms||[])){const key=String(m.patrol_id);const list=membersByPatrol.get(key);if(list)list.push(m);else membersByPatrol.set(key,[m]);}
-  return (ps||[]).map(p=>{
-   const members=(membersByPatrol.get(String(p.id))||[]).map(m=>{const u=usersById.get(String(m.user_id))||{};const person=peopleByUserId.get(String(m.user_id))||{};const r=ranksById.get(String(u.rank))||ranksByName.get(String(u.rank));return {id:u.id,name:u.name,username:u.username,rank:r?.name||u.rank||"Kein Rang",rankShortName:r?.short_name||r?.shortName||r?.name||u.rank||"Kein Rang",rankId:r?.id||u.rank,profileImage:u.profile_image||"",callSign:text(person.call_sign),serviceNumber:patrolServiceNumber(person),department:text(person.department),unit:text(person.unit),position:m.position||"Member"};});
-   const lead=members.find(m=>String(m.position||"").toLowerCase()==="lead")||members[0];
-   return {...p,callsign:pickPrimaryPatrolCallsign(members)||text(p.callsign)||text(lead?.callSign),tenCode:p.ten_code||p.status,vehicleType:p.vehicle_type,members};
-  });
+  return formatPatrols(ps,ms,us,rs,people);
  }
  if(method==="getPatrolEligibleUsers"){
   await authz(env,token,"patrols.view");const [us,ms,rs,people]=await Promise.all([
@@ -1703,7 +1725,7 @@ export async function onRequest({request,env}){
   if(url.pathname.startsWith("/api/legacy/")){if(request.method!=="POST")return bad("Methode nicht erlaubt.",405);const p=await readJson(request);const method=decodeURIComponent(url.pathname.slice("/api/legacy/".length));const callArgs=Array.isArray(p.args)?p.args:[];const result=await dispatch(method,callArgs,env,bearer(request,p));return json(result);}
   if(url.pathname==="/api/health") {
    if(request.method!=="GET")return bad("Methode nicht erlaubt.",405);
-   if(url.searchParams.get("deep")!=="1")return json({ok:true,service:"LSPD MDT API",version:"91"});
+   if(url.searchParams.get("deep")!=="1")return json({ok:true,service:"LSPD MDT API",version:"91.1"});
    await requireDiagnosticsMaster(env,bearer(request,{}));
    const report=await schemaDiagnostics(env,url.searchParams.get("offset")??0);
    return json({...report,scope:"batch",ok:report.failed.length===0},report.failed.length?503:200);
