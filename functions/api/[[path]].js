@@ -1726,7 +1726,7 @@ export async function onRequest({request,env}){
   if(url.pathname.startsWith("/api/legacy/")){if(request.method!=="POST")return bad("Methode nicht erlaubt.",405);const p=await readJson(request);const method=decodeURIComponent(url.pathname.slice("/api/legacy/".length));const callArgs=Array.isArray(p.args)?p.args:[];const result=await dispatch(method,callArgs,env,bearer(request,p));return json(result);}
   if(url.pathname==="/api/health") {
    if(request.method!=="GET")return bad("Methode nicht erlaubt.",405);
-   if(url.searchParams.get("deep")!=="1")return json({ok:true,service:"LSPD MDT API",version:"91.1.1"});
+   if(url.searchParams.get("deep")!=="1")return json({ok:true,service:"LSPD MDT API",version:"91.1.2"});
    await requireDiagnosticsMaster(env,bearer(request,{}));
    const report=await schemaDiagnostics(env,url.searchParams.get("offset")??0);
    return json({...report,scope:"batch",ok:report.failed.length===0},report.failed.length?503:200);
