@@ -1,5 +1,5 @@
 /* Shared spacing, semantic status, keyboard focus and account-local preferences. */
-:root{--ux-surface:var(--l89-bg-141a22,#fff);--ux-panel:var(--l89-bg-171d22,#f4f7fa);--ux-line:var(--l89-line-44515e,#dae2eb);--ux-text:var(--l89-fg-d9e2ed,#172536);--ux-muted:var(--l89-fg-b6c1cd,#526577);--ux-accent:var(--l89-fg-8cc4ff,#2267a3)}
+:root{--ux-surface:var(--l89-bg-141a22,#fff);--ux-panel:var(--l89-bg-171d22,#f4f7fa);--ux-line:var(--l89-line-44515e,#dae2eb);--ux-text:var(--l89-fg-d9e2ed,#172536);--ux-muted:var(--l89-fg-b6c1cd,#526577);--ux-accent:var(--lspd-action-accent,#2267a3)}
 :root[data-lspd-theme=dark]{color-scheme:dark;--ux-accent:#9ccfff}
 :is(.lspd-unsaved-status,.lspd-ux-helper,.lspd-ux-results,.lspd-ux-task-list)[hidden],.lspd-ux-helper [hidden]{display:none!important}
 :where(button,a,input,textarea,select,[tabindex]):focus-visible{outline:2px solid #408ccc!important;outline-offset:3px}

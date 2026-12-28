@@ -1,0 +1,98 @@
+/* Release candidate interaction/contrast layer. Theme-dependent surfaces and
+   text are separate from fixed LSPD brand colors. No blanket color inversion. */
+:root {
+  --lspd-control-scheme:light;
+  --lspd-action-surface:#fff;--lspd-action-hover:#eaf1f8;--lspd-action-border:#aabed1;
+  --lspd-action-text:#233e56;--lspd-action-accent:#245d8c;
+  --lspd-action-primary:#1f5f97;--lspd-action-primary-hover:#174c7b;
+  --lspd-action-danger:#a8323c;--lspd-action-danger-hover:#8e2630;
+  --lspd-action-on-solid:#fff;--lspd-action-focus:#28679b;
+  --lspd-selected-surface:#e2eef9;--lspd-selected-text:#164b78;
+  --lspd-disabled-surface:#edf1f5;--lspd-disabled-text:#526577;
+  --lspd-scroll-thumb:#a7b9cc;--lspd-scroll-track:#edf2f7;
+  --lspd-status-warning-text:#7b4e0a;--lspd-status-warning-surface:#fff4d8;
+}
+html[data-lspd-theme=light]{
+  color-scheme:light;
+  --lspd-muted:#53697f;
+}
+html[data-lspd-theme=dark]{
+  color-scheme:dark;--lspd-control-scheme:dark;
+  --lspd-action-surface:#192433;--lspd-action-hover:#263a4e;--lspd-action-border:#536b83;
+  --lspd-action-text:#e0eaf4;--lspd-action-accent:#a3d2fa;
+  --lspd-action-primary:#285b88;--lspd-action-primary-hover:#366d9b;
+  --lspd-action-danger:#9c3440;--lspd-action-danger-hover:#ad4050;
+  --lspd-action-focus:#9bcfff;--lspd-selected-surface:#27445e;--lspd-selected-text:#e1f1ff;
+  --lspd-disabled-surface:#222e3c;--lspd-disabled-text:#a7b7c8;
+  --lspd-scroll-thumb:#526b86;--lspd-scroll-track:#192433;
+  --lspd-status-warning-text:#f9d99a;--lspd-status-warning-surface:#3b321f;
+  --lspd-blue-600:#8bbce7;--lspd-muted:#b1c2d3;
+  --lspd-ink:var(--lspd-text);--lspd-canvas:var(--lspd-bg);--lspd-soft:var(--lspd-surface-2);
+}
+/* Low-specificity fallback for otherwise native controls in portals and modals.
+   Module-specific toolbar, tab, icon and card styles can still override it. */
+:where(#fibGlobalModalBody,#profileModal,#fibNotificationPanel,#lspdPageGuide,#lspdQuickDialog) :where(button:not(.fib-ui-select-trigger)){
+  appearance:none;font:inherit;min-height:32px;padding:7px 11px;border:1px solid var(--lspd-action-border);
+  border-radius:7px;background:var(--lspd-action-surface);color:var(--lspd-action-text);cursor:pointer;
+}
+:where(#fibGlobalModalBody,#profileModal,#fibNotificationPanel) :where(button:not(:disabled):hover){background:var(--lspd-action-hover);}
+:where(#fibGlobalModalBody,#profileModal,#fibNotificationPanel) :where(button.primary:not(.fib-ui-select-trigger)){background:var(--lspd-action-primary);color:var(--lspd-action-on-solid);border-color:var(--lspd-action-primary);}
+:where(#fibGlobalModalBody,#profileModal,#fibNotificationPanel) :where(button.danger){background:var(--lspd-danger-bg);color:var(--lspd-danger);border-color:var(--lspd-action-border);}
+:where(#fibGlobalModalBody,#profileModal,#fibNotificationPanel,#lspdPageGuide,#lspdQuickDialog) :where(button:disabled){cursor:not-allowed;opacity:.65;}
+/* Both modal shells, including the independent top-layer decision dialog. */
+:is(#fibGlobalModalOverlay,.lspd-decision-dialog) .fib-global-modal-footer{
+  display:flex!important;align-items:center!important;justify-content:flex-end!important;flex-wrap:wrap;
+  gap:9px!important;padding:12px 18px!important;background:var(--lspd-surface-2)!important;border-top:1px solid var(--lspd-line)!important;
+}
+:is(#fibGlobalModalOverlay,.lspd-decision-dialog) .fib-global-modal-footer :is(button,.fib-modal-button){
+  appearance:none!important;display:inline-flex;align-items:center;justify-content:center;text-align:center;min-width:94px!important;min-height:38px!important;padding:8px 14px!important;
+  border:1px solid var(--lspd-action-border)!important;border-radius:8px!important;background:var(--lspd-action-surface)!important;
+  color:var(--lspd-action-text)!important;font-family:inherit!important;font-size:13px!important;font-weight:650!important;line-height:1.35!important;white-space:normal;
+  cursor:pointer!important;box-shadow:none!important;
+}
+:is(#fibGlobalModalOverlay,.lspd-decision-dialog) .fib-global-modal-footer :is(button,.fib-modal-button):hover:not(:disabled){background:var(--lspd-action-hover)!important;color:var(--lspd-action-text)!important;border-color:var(--lspd-action-accent)!important;}
+:is(#fibGlobalModalOverlay,.lspd-decision-dialog) .fib-global-modal-footer :is(button,.fib-modal-button).primary{background:var(--lspd-action-primary)!important;border-color:var(--lspd-action-primary)!important;color:var(--lspd-action-on-solid)!important;}
+:is(#fibGlobalModalOverlay,.lspd-decision-dialog) .fib-global-modal-footer :is(button,.fib-modal-button).primary:hover:not(:disabled){background:var(--lspd-action-primary-hover)!important;border-color:var(--lspd-action-primary-hover)!important;}
+:is(#fibGlobalModalOverlay,.lspd-decision-dialog) .fib-global-modal-footer :is(button,.fib-modal-button).danger{background:var(--lspd-danger-bg)!important;color:var(--lspd-danger)!important;border:1px solid var(--lspd-danger)!important;}
+:is(#fibGlobalModalOverlay,.lspd-decision-dialog) .fib-global-modal-footer :is(button,.fib-modal-button).danger:hover:not(:disabled){background:var(--lspd-action-danger)!important;color:var(--lspd-action-on-solid)!important;border-color:var(--lspd-action-danger)!important;}
+:is(#fibGlobalModalOverlay,.lspd-decision-dialog).lspd-decision-dialog .fib-global-modal-footer :is(button,.fib-modal-button).danger{background:var(--lspd-action-danger)!important;color:var(--lspd-action-on-solid)!important;border-color:var(--lspd-action-danger)!important;}
+:is(#fibGlobalModalOverlay,.lspd-decision-dialog).lspd-decision-dialog .fib-global-modal-footer :is(button,.fib-modal-button).danger:hover:not(:disabled){background:var(--lspd-action-danger-hover)!important;border-color:var(--lspd-action-danger-hover)!important;}
+:is(#fibGlobalModalOverlay,.lspd-decision-dialog) .fib-global-modal-footer :is(button,.fib-modal-button):disabled{
+  background:var(--lspd-disabled-surface)!important;color:var(--lspd-disabled-text)!important;border-color:var(--lspd-line)!important;opacity:1!important;cursor:not-allowed!important;
+}
+/* Strong contrast for prompt text, as well as native input, calendar, file and keyboard controls. */
+.lspd-decision-dialog{margin:auto;box-sizing:border-box;max-height:calc(100dvh - 24px);width:min(480px,calc(100vw - 24px));}
+.lspd-decision-dialog .fib-global-modal{box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;max-height:calc(100dvh - 24px);background:var(--lspd-surface)!important;color:var(--lspd-text)!important;border:1px solid var(--lspd-line-strong)!important;border-radius:12px;}
+.lspd-decision-dialog .fib-global-modal-header{flex:0 0 auto;background:var(--lspd-surface)!important;padding:17px 18px!important;border-bottom:1px solid var(--lspd-line)!important;}
+.lspd-decision-dialog .fib-global-modal-footer{flex:0 0 auto;}
+.lspd-decision-dialog .fib-global-modal-title{color:var(--lspd-text)!important;font-size:17px!important;font-weight:750!important;margin:0;}
+.lspd-decision-dialog .fib-global-modal-body{flex:1 1 auto;background:var(--lspd-surface)!important;color:var(--lspd-text)!important;overflow:auto;min-height:0;padding:16px 18px!important;}
+.lspd-decision-dialog .fib-confirm-message{display:block;color:var(--lspd-text-2)!important;font-size:14px;line-height:1.55;overflow-wrap:anywhere;}
+.lspd-decision-dialog textarea{min-height:90px;background:var(--lspd-surface-2)!important;border-color:var(--lspd-action-border)!important;color:var(--lspd-text)!important;}
+:where(html[data-lspd-theme]) :is(input,textarea,select){color-scheme:var(--lspd-control-scheme,light);}
+#fibGlobalModalOverlay .fib-global-modal-body :is(input,textarea,select),#profileModal :is(input,textarea,select),.lspd-decision-dialog textarea{color-scheme:var(--lspd-control-scheme,light)!important;}
+:where(input[type=checkbox],input[type=radio]){accent-color:var(--lspd-action-primary);}
+:where(input,textarea,select)::placeholder{opacity:1;color:var(--lspd-muted);}
+:where(button,a,input,select,textarea,[tabindex]):focus-visible{outline:2px solid var(--lspd-action-focus)!important;outline-offset:3px;}
+html body>.fib-ui-select-menu .fib-ui-select-option.selected::after{border-color:var(--lspd-action-accent);}
+html body>.fib-ui-select-menu .fib-ui-select-option.selected{background:var(--lspd-selected-surface);color:var(--lspd-selected-text);}
+html body>.fib-ui-select-menu.is-portal,#fibDutyPicker .fib-duty-picker-scroll{scrollbar-color:var(--lspd-scroll-thumb) var(--lspd-scroll-track);}
+html[data-lspd-theme=dark] body #fibDutyPicker .fib-duty-picker-scroll{scrollbar-color:var(--lspd-scroll-thumb) var(--lspd-scroll-track);}
+#fibNotificationPanel .lspd-ux-notice-tabs button[aria-pressed=true],.lspd-ux-tools button[aria-pressed=true]{
+  background:var(--lspd-selected-surface);color:var(--lspd-selected-text);border-color:var(--lspd-action-accent);font-weight:700;
+}
+#fibNotificationPanel .lspd-ux-notice-tabs button:hover,#fibNotificationPanel .fib-notice:hover{border-color:var(--lspd-action-accent);}
+#fibNotificationPanel button:disabled{opacity:.65;cursor:not-allowed;}
+#fibGlobalModalDirty{padding:5px 8px;border-radius:6px;color:var(--lspd-status-warning-text)!important;background:var(--lspd-status-warning-surface);font-size:12px;line-height:1.5;}
+#fibGlobalModalDirty[hidden]{display:none!important;}
+#fibGlobalModalOverlay .fib-global-modal-body [data-status-tone=error],#pageContainer [data-status-tone=error]{color:var(--lspd-danger)!important;}
+#fibGlobalModalOverlay .fib-global-modal-body [data-status-tone=success],#pageContainer [data-status-tone=success]{color:var(--lspd-success)!important;}
+#pageContainer [data-status-tone=neutral]{color:var(--lspd-text-2)!important;}
+/* Database-defined duty colors remain as accents, never the sole text color. */
+html[data-lspd-theme=dark] .fib-status-chip[data-db-color] strong{color:var(--lspd-text)!important;}
+/* Keep the appearance previews and deliberate navy headers intact. */
+@media(max-width:600px){
+  :is(#fibGlobalModalOverlay,.lspd-decision-dialog) .fib-global-modal-footer{padding:10px 12px!important;gap:7px!important;}
+  .lspd-decision-dialog .fib-global-modal-footer :is(button,.fib-modal-button){flex:1 1 125px;}
+  #fibGlobalModalDirty:not([hidden]){flex:1 0 100%;text-align:left;}
+}

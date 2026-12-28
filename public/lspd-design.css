@@ -1,6 +1,6 @@
 /* LSPD MDT — unified visual system, rebuilt for Phase 3.70 */
 :root{
-  color-scheme:light;
+  color-scheme:var(--lspd-control-scheme,light);
   --lspd-navy-950:#0b1d33;--lspd-navy-900:#102847;--lspd-navy-800:#17395f;--lspd-navy-700:#204e7b;
   --lspd-blue-600:#28679b;--lspd-blue-100:#eaf2f9;--lspd-blue-050:#f4f8fc;
   --lspd-gold:#e2c52b;--lspd-gold-soft:#fbf5d8;
@@ -951,7 +951,7 @@ html body #pageContainer .content :is(.dashboard,.agents-page,.patrols-page,.fin
 
 /* Keep every global modal control readable in the light LSPD system. */
 #fibGlobalModalOverlay .fib-global-modal-body :is(input,textarea,select) {
-  color-scheme:light !important;
+  color-scheme:var(--lspd-control-scheme,light) !important;
 }
 /* Leitstelle: compact single-row patrol unit */
 .content .patrols-page .patrol-group { margin: 0 0 10px !important; }

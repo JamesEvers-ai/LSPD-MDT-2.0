@@ -5,8 +5,8 @@
  --lspd-canvas:#eef3f8;--lspd-surface:#fff;--lspd-soft:#f5f8fb;
  --lspd-radius:11px;--lspd-shadow:0 5px 18px rgba(20,48,79,.07)
 ;}
-#pageContainer{min-width:0;color:var(--lspd-ink);font-family:Inter,"Segoe UI",Arial,sans-serif;}
-#pageContainer :is(h1,h2,h3,h4){color:var(--lspd-navy);}
+#pageContainer{min-width:0;color:var(--lspd-text,#1b2c40);font-family:Inter,"Segoe UI",Arial,sans-serif;}
+#pageContainer :is(h1,h2,h3,h4){color:var(--l89-heading,var(--lspd-navy));}
 #pageContainer :is(input,select,textarea){max-width:100%;font-family:inherit;}
 #pageContainer :is(input:not([type=checkbox]):not([type=radio]),select,textarea){
  background:var(--l89-bg-141a22,#fff)!important;color:var(--l89-fg-d8e2ed,#1b2c40)!important;border:1px solid var(--l89-line-465361,#cbd6e2)!important;
@@ -20,7 +20,7 @@
 #pageContainer table tbody tr:last-child td{border-bottom:0;}
 #pageContainer table tbody tr:hover td{background:var(--l89-bg-151c24,#f5f8fb);}
 #pageContainer :is(.system-page,.agents-page,.fines-page,.lawyers-page,.vehicle-catalog-page,.ifines-page,.records-page,.warrants-page,.wanted-page,.patrols-page){
- color:var(--lspd-ink)!important;}
+ color:var(--lspd-text,#1b2c40)!important;}
 #pageContainer .system-page{background:transparent!important;}
 #pageContainer :is(.system-tabs,.agents-tabs,.records-tabs,.ifines-tabs){
  background:var(--l89-bg-181e25,#edf2f7)!important;border:1px solid var(--l89-line-425161,#d8e1eb)!important;border-radius:10px!important;}
@@ -28,7 +28,7 @@
 #pageContainer :is(.system-tab.active,.agents-tab.active,.records-tab.active,.ifines-tab.active){
  background:var(--l89-bg-141a22,#fff)!important;color:var(--l89-fg-d4e2f2,#15365c)!important;box-shadow:0 1px 4px rgba(20,48,79,.12)!important;}
 #pageContainer :is(.system-card,.agents-card,.records-card,.warrants-card,.wanted-card,.ifines-card,.lawyers-card,.vehicle-card){
- background:var(--l89-bg-141a22,#fff)!important;color:var(--lspd-ink)!important;border-color:var(--lspd-line)!important;box-shadow:var(--lspd-shadow)
+ background:var(--l89-bg-141a22,#fff)!important;color:var(--lspd-text,#1b2c40)!important;border-color:var(--lspd-line)!important;box-shadow:var(--lspd-shadow)
 ;}
 #pageContainer :is(.system-page,.agents-page,.fines-page,.lawyers-page,.vehicle-catalog-page,.ifines-page) :is(label,.field-label,.form-label){color:var(--l89-fg-dbe3eb,#40566e);}
 #pageContainer :is(.empty-state,.empty,.no-results){color:var(--l89-fg-b6c0ce,#718196);}
