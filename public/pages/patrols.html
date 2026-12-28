@@ -917,7 +917,7 @@
                     <div class="patrol-members-box">
                         <div class="patrol-members-header">
                             <span>Besatzung</span>
-                            <select class="patrol-partner-select" id="patrolPartnerSelect" aria-label="Streifenpartner auswählen">
+                            <select class="patrol-partner-select" id="patrolPartnerSelect" data-mdt-no-dirty aria-label="Streifenpartner auswählen">
                                 <option value="">Streifenpartner auswählen …</option>
                             </select>
                         </div>
@@ -926,7 +926,7 @@
                     </div>
 
                     <div class="patrol-member-picker" id="patrolMemberPicker" style="display:none;">
-                        <input class="patrol-member-search" id="patrolMemberSearch" placeholder="Beamten suchen..." type="text" autocomplete="off">
+                        <input class="patrol-member-search" id="patrolMemberSearch" data-mdt-no-dirty placeholder="Beamten suchen..." type="text" autocomplete="off">
                         <div id="patrolMemberOptions"></div>
                     </div>
                 </div>
@@ -979,7 +979,10 @@
             };
         });
 
+        const memberKey=()=>JSON.stringify(selectedMembers.map(m=>[String(m.id),m.position]));
+        const initialMembers=memberKey();
         FIB_MDT_MODAL.open({
+            isDirty:()=>memberKey()!==initialMembers,
             title: editing ? "Streife bearbeiten" : "Neue Streife",
             subtitle: "Streifeneinheit in der Leitstelle",
             body: buildPatrolForm(patrol),
@@ -1069,7 +1072,7 @@
                             <div style="display:flex;align-items:center;gap:7px;flex:0 0 auto;">
                                 <select
                                     class="patrol-member-position"
-                                    data-member-position="${index}"
+                                    data-mdt-no-dirty data-member-position="${index}"
                                 >
                                     <option
                                         value="Member"
@@ -1109,6 +1112,7 @@
 
                         selectedMembers.splice(index, 1);
                         renderSelectedMembers();
+                        FIB_MDT_MODAL.syncDirty?.();
                         renderMemberOptions();
                     });
                 });
@@ -1123,6 +1127,7 @@
                         if (selectedMembers[index]) {
                             if(select.value==="Lead")selectedMembers.forEach((m,i)=>m.position=i===index?"Lead":"Member");
                             else selectedMembers[index].position="Member";
+                            FIB_MDT_MODAL.syncDirty?.();
                             clearModalError();
                             renderSelectedMembers();
                         }
@@ -1150,6 +1155,7 @@
 
         renderSelectedMembers();
         renderMemberOptions();
+        FIB_MDT_MODAL.resetDirty();
 
         if (partnerSelect && !partnerSelect.dataset.bound) {
             partnerSelect.dataset.bound = "true";
@@ -1161,6 +1167,7 @@
                     id:user.id, name:user.name, username:user.username||"", rank:user.rank||"Kein Rang", callSign:user.callSign||"", serviceNumber:user.serviceNumber||"", position:selectedMembers.length===0?"Lead":"Member"
                 });
                 partnerSelect.value = "";
+                FIB_MDT_MODAL.syncDirty?.();
                 clearModalError();
                 renderSelectedMembers();
                 renderMemberOptions();
@@ -1200,14 +1207,15 @@
 
         if (save) {
             save.disabled = !!busy;
+            if(busy)save.dataset.mdtModalBusy="true";else delete save.dataset.mdtModalBusy;
             save.textContent =
                 label ||
                 save.textContent ||
                 "Speichern";
         }
 
-        // Keep Cancel available even while saving. The save action alone is locked
-        // to prevent duplicate submissions; users must never be trapped in a modal.
+        // Keep the close button visible; the shared modal manager temporarily
+        // blocks dismissal and explains the pending save via a toast.
         if (cancel) {
             cancel.disabled = false;
             cancel.removeAttribute("disabled");

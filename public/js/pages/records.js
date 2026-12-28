@@ -826,7 +826,7 @@
         ${can(type.edit)?`<div class="records-detail-section records-share-tools">
           <div class="records-detail-section-title">Externe Freigaben</div>
           <p class="records-share-note">Jeder mit dem Link kann diese Akte bis zum Ablauf oder Widerruf einsehen.</p>
-          <div class="records-share-controls"><select id="recordShareDuration" class="records-form-select" aria-label="Gültigkeitsdauer"><option value="60">1 Stunde</option><option value="240">4 Stunden</option><option value="1440" selected>24 Stunden</option><option value="4320">3 Tage</option><option value="10080">7 Tage</option></select><button type="button" class="records-button" id="recordShareCreate">Link erstellen</button><button type="button" class="records-button" id="recordShareListButton">Freigaben anzeigen</button></div>
+          <div class="records-share-controls"><select id="recordShareDuration" data-mdt-no-dirty class="records-form-select" aria-label="Gültigkeitsdauer"><option value="60">1 Stunde</option><option value="240">4 Stunden</option><option value="1440" selected>24 Stunden</option><option value="4320">3 Tage</option><option value="10080">7 Tage</option></select><button type="button" class="records-button" id="recordShareCreate">Link erstellen</button><button type="button" class="records-button" id="recordShareListButton">Freigaben anzeigen</button></div>
           <div id="recordShareOutput" aria-live="polite"></div><div id="recordShareList"></div>
         </div>`:""}
         <div class="records-detail-section">

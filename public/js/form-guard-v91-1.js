@@ -34,7 +34,7 @@
    if(!known(node))base.set(node,initial(node));
    touched.add(node);onChange(changed());
   }
-  function prepare(event){const node=event.target?.closest?.(selector);if(active&&eligible(node)&&!known(node))base.set(node,value(node));}
+  function prepare(event){const target=event.target;const node=target?.closest?.(selector)||target?.closest?.(".fib-ui-select")?.querySelector?.("select");if(active&&eligible(node)&&!known(node))base.set(node,value(node));}
   function handle(event){const node=event.target?.closest?.(selector);mark(node);}
   // focusin/pointerdown precede edits of dynamically inserted controls.
   root.addEventListener('focusin',prepare,true);root.addEventListener('pointerdown',prepare,true);

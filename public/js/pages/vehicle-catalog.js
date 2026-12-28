@@ -6,7 +6,7 @@
  const $=id=>root.querySelector("#"+id);
  const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  async function api(method,...args){if(typeof window.runServer!=="function")throw new Error("API ist nicht verfügbar.");return window.runServer(method,...args);}
- function notify(message,isError){$("vcStatus").textContent=message||"";$("vcStatus").style.color=isError?"#a52832":"#48647e";if(isError&&window.showError)window.showError(message);}
+ function notify(message,isError){$("vcStatus").textContent=message||"";$("vcStatus").dataset.statusTone=isError?"error":"neutral";if(isError&&window.showError)window.showError(message);}
  function renderFilters(){
   $("vcFilters").innerHTML='<button class="vc-filter '+(!state.filter?'active':'')+'" data-class="">Alle Klassen</button>'+CLASSES.map(([v,l])=>'<button class="vc-filter '+(state.filter===v?'active':'')+'" data-class="'+esc(v)+'">'+esc(l)+'</button>').join("");
  }

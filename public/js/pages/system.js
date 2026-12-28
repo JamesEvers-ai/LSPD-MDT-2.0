@@ -1213,6 +1213,7 @@
       saveVisible: true,
       saveText: confirmText || "Speichern",
       cancelText: "Abbrechen",
+      isBusy:()=>state.systemModalBusy,
       onSave: function () { confirmSystemModal(); },
       onClose: function () { state.systemModalResolve = null; state.systemModalBusy = false; }
     });
@@ -5001,7 +5002,7 @@ function createRankFromModal() {
           const report=await window.runServer("getApiDiagnostics",session,nextOffset);
           if(!diagnosticPanel.isConnected)return;
           if(session!==getSystemSessionToken())return;
-          if(report.version!=="91.1.1"||!Array.isArray(report.checks)||report.offset!==nextOffset||
+          if(report.version!=="91.1.2"||!Array.isArray(report.checks)||report.offset!==nextOffset||
              !Number.isSafeInteger(report.total)||report.total<1||report.total>1000||
              (total!==null&&total!==report.total)||(version!==null&&version!==report.version)||
              !report.checks.length||report.checks.length>20||
